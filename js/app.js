@@ -9,21 +9,20 @@
   };
   if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-  /* admin mode: #admin turns it on (remembered in this browser), #user turns it off */
+  const UNI = 'Northern University of Business and Technology Khulna';
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const S = { sched: null, fac: {}, dutySrc: '', facSrc: '', facBuiltIn: false, cur: null, tab: store.get('tab') || 'fac', q: '' };
+
+  /* ---------- admin mode: #admin on, #user off (remembered in this browser) ---------- */
   function checkAdmin() {
     const h = location.hash;
     if (h === '#admin') { store.set('admin', true); history.replaceState(null, '', location.pathname); }
     if (h === '#user') { store.del('admin'); history.replaceState(null, '', location.pathname); }
     const on = !!store.get('admin');
-    document.querySelector('.ups').hidden = !on;
-    $('clearBtn').hidden = !on;
-    $('adminTag').hidden = !on;
+    $('adminBox').hidden = !on; $('adminTag').hidden = !on;
     return on;
   }
-  let ADMIN = checkAdmin();
-
-  const S = { sched: null, fac: {}, dutySrc: '', facSrc: '', cfg: null, cur: null };
-  const UNI = 'Northern University of Business and Technology Khulna';
+  const ADMIN = checkAdmin();
 
   /* ---------- reading files ---------- */
   async function pdfItems(buf) {
@@ -41,11 +40,10 @@
   }
   const isPdf = (name, buf) => /\.pdf$/i.test(name) || new Uint8Array(buf.slice(0, 4)).join() === '37,80,68,70';
 
-  // a duty file may also carry the faculty list (another sheet / another page) — pick it up too
+  // a duty file may also carry the faculty list (another sheet / another page)
   async function parseDuty(buf, name) {
     if (isPdf(name, buf)) {
-      const items = await pdfItems(buf);
-      const r = Parser.pdfItemsToSchedule(items);
+      const items = await pdfItems(buf); const r = Parser.pdfItemsToSchedule(items);
       if (r) r.faculty = Parser.pdfItemsToFaculty(items);
       return r;
     }
@@ -61,10 +59,9 @@
     if (isPdf(name, buf)) return Parser.pdfItemsToFaculty(await pdfItems(buf));
     const all = {}; grids(buf).forEach((g) => Object.assign(all, Parser.parseFacultyGrid(g))); return all;
   }
-
   async function loadDuty(buf, name, save) {
     const r = await parseDuty(buf, name);
-    if (!r || !r.duties.length) throw new Error('No duties found in this file. It needs a header row with "Date" and "Shift/Time", and either faculty initials as columns or Room + Faculty columns.');
+    if (!r || !r.duties.length) throw new Error('No duties found. The file needs a header row with "Date" and "Shift/Time", and faculty initials as columns (or Room + Faculty columns).');
     S.sched = r; S.dutySrc = name;
     if (save) { store.set('sched', r); store.set('dutySrc', name); }
     if (r.faculty && Object.keys(r.faculty).length) {
@@ -74,17 +71,16 @@
   }
   async function loadFac(buf, name, save) {
     const r = await parseFac(buf, name);
-    if (!r || !Object.keys(r).length) throw new Error('No faculty rows found. Each row needs a name, an initial (all caps) and a mobile number.');
+    if (!r || !Object.keys(r).length) throw new Error('No faculty rows found. Each row needs a name, an initial (capitals) and a mobile number.');
     S.fac = r; S.facSrc = name; S.facBuiltIn = false;
     if (save) { store.set('fac', r); store.set('facSrc', name); }
   }
-
   function wireUpload(dropId, inputId, stId, fn) {
     const drop = $(dropId), input = $(inputId), st = $(stId);
     const go = async (file) => {
       if (!file) return;
       st.textContent = 'Reading ' + file.name + '…';
-      try { await fn(await file.arrayBuffer(), file.name, true); refresh(); }
+      try { await fn(await file.arrayBuffer(), file.name, true); S.cur = null; refresh(); }
       catch (e) { console.error(e); st.textContent = '⚠ ' + (e.message || 'Could not read this file'); }
       input.value = '';
     };
@@ -94,57 +90,119 @@
     drop.addEventListener('drop', (e) => go(e.dataTransfer.files[0]));
   }
 
-  /* ---------- config shown on sheets ---------- */
+  /* ---------- helpers ---------- */
   function cfg() {
     const m = (S.sched && S.sched.meta) || {};
-    let title = m.title || 'Exam Invigilation List';
-    title = title.replace(/\bmid\s*term\b/i, 'Midterm').replace(/invigilator list/i, 'Invigilation List').replace(/\s+-\s+/, ' – ');
-    return {
-      uni: store.get('uni') || UNI,
-      dept: m.dept || 'Department of Computer Science and Engineering',
-      title,
-      footer: 'Generated ' + new Date().toLocaleDateString('en-GB') + (S.dutySrc ? '  ·  from ' + S.dutySrc : ''),
-    };
+    const title = (m.title || 'Exam Invigilation List').replace(/\bmid\s*term\b/i, 'Midterm').replace(/invigilator list/i, 'Invigilation List').replace(/\s+-\s+/, ' – ');
+    return { uni: store.get('uni') || S.uniDefault || UNI, dept: m.dept || 'Department of Computer Science and Engineering', title,
+      footer: 'Generated ' + new Date().toLocaleDateString('en-GB') + (S.dutySrc ? '  ·  from ' + S.dutySrc : '') };
   }
+  const pad = (n) => String(n).padStart(2, '0');
+  function todayKey(off) { const d = new Date(); d.setDate(d.getDate() + (off || 0)); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function rel(date) { return date === todayKey() ? 'Today' : date === todayKey(1) ? 'Tomorrow' : ''; }
+  const dparts = (d) => { const [y, m, dd] = d.date.split('-'); return { d: dd, m: MON[+m - 1], day: d.day.slice(0, 3), y }; };
+  const fname = (i) => (S.fac[i] ? S.fac[i].name : '');
+  const phone = (i) => (S.fac[i] && S.fac[i].phones[0]) || '';
+  const lc = (s) => String(s).toLowerCase();
 
-  /* ---------- rendering ---------- */
-  function todayKey() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-  function iniBtn(ini, detail) {
-    const f = S.fac[ini];
-    return `<button class="ini" type="button" data-ini="${esc(ini)}"><b>${esc(ini)}</b>${detail && f ? `<small>${esc(f.name)}</small><small>${esc(f.phones[0] || '')}</small>` : ''}</button>`;
-  }
-  const people = (list, detail) => `<div class="ppl">${list.map((i) => iniBtn(i, detail)).join('')}</div>`;
+  /* person chip (cards) and initial button (sheet) */
+  const avs = (i) => (i.length >= 4 ? ' style="font-size:9.5px"' : '');
+  const pchip = (i, ci) => `<button class="pc${ci ? ' c' : ''}" type="button" data-ini="${esc(i)}"><span class="av"${avs(i)}>${esc(i)}</span><span><b>${esc(fname(i) || i)}${ci ? ' <em class="cit">CI</em>' : ''}</b>${phone(i) ? `<small>${esc(phone(i))}</small>` : ''}</span></button>`;
+  const iniBtn = (i, detail) => `<button class="ini" type="button" data-ini="${esc(i)}"><b>${esc(i)}</b>${detail && S.fac[i] ? `<small>${esc(fname(i))}</small><small>${esc(phone(i))}</small>` : ''}</button>`;
+  const ppl = (list, detail) => `<div class="ppl">${list.map((i) => iniBtn(i, detail)).join('')}</div>`;
+  const dateBox = (d) => { const p = dparts(d); return `<div class="dd"><b>${esc(p.d)}</b><span>${esc(p.m)}</span><small>${esc(p.day)}</small></div>`; };
 
-  function sheetHead(c, k1, v1, sub, k2, v2) {
+  function paperHead(c, k1, v1, sub, k2, v2) {
     return `<div class="paper"><div class="b1">${esc(c.uni.toUpperCase())}</div><div class="b2">${esc(c.dept)}</div><div class="b3">${esc(c.title.toUpperCase())}</div>
       <div class="info"><div class="k">${esc(k1)}</div><div class="v">${v1}${sub ? `<small>${esc(sub)}</small>` : ''}</div><div class="k">${esc(k2)}</div><div class="v">${esc(v2)}</div></div>`;
   }
+  const stats = (arr) => `<div class="stats">${arr.map(([n, l]) => `<div class="stat"><b>${esc(n)}</b><small>${esc(l)}</small></div>`).join('')}</div>`;
+
+  /* ---------- views ---------- */
   function showFaculty(ini) {
-    const c = cfg(); const ds = Parser.facultyDuties(S.sched, ini); const f = S.fac[ini]; const today = todayKey();
+    const c = cfg(); const ds = Parser.facultyDuties(S.sched, ini); const f = S.fac[ini]; const t = todayKey();
+    const left = ds.filter((d) => d.date >= t); const nx = left[0];
     S.cur = { kind: 'fac', key: ini };
-    $('sheet').innerHTML = sheetHead(c, 'Faculty Code', iniBtn(ini, false), f ? [f.name, f.phones[0]].filter(Boolean).join(' · ') : '', 'Total Duties', ds.length) +
+    $('vhead').innerHTML = `<div class="vhead"><div class="who"><div class="av"${ini.length >= 4 ? ' style="font-size:15px"' : ''}>${esc(ini)}</div><div><h2>${esc(f ? f.name : ini)}</h2><p>${f ? esc([f.designation, f.subject].filter(Boolean).join(' · ')) : 'Faculty code ' + esc(ini)}${f && f.phones[0] ? ` · <a href="tel:${esc(f.phones[0])}">${esc(f.phones[0])}</a>` : ''}</p></div></div>
+      ${stats([[ds.length, 'Total duties'], [left.length, 'Remaining'], [ds.filter((d) => d.ci).length, 'As CI']])}
+      ${nx ? `<div class="next"><small>Next duty${rel(nx.date) ? ' · ' + rel(nx.date) : ''}</small><b>${esc(nx.dateLabel)} ${esc(nx.day)} · ${esc(nx.shiftDisplay)}</b><small>Room ${esc(nx.room)} · ${esc(nx.type)}${nx.with.length ? ' · with ' + esc(nx.with.join(', ')) : ''}</small></div>` : (ds.length ? '<div class="next"><b>All duties are done</b></div>' : '')}</div>`;
+    $('cards').innerHTML = ds.length ? `<div class="list">${ds.map((d) => `<article class="dc${d.date < t ? ' past' : ''}${d === nx ? ' nx' : ''}">${dateBox(d)}<div class="db">
+        <div class="r1"><span class="time">${esc(d.shiftDisplay)}</span>${d === nx ? '<span class="tg now">Next</span>' : ''}${rel(d.date) && d !== nx ? `<span class="tg now">${rel(d.date)}</span>` : ''}${d.ci ? '<span class="tg ci">Chief Invigilator</span>' : ''}</div>
+        <div class="rm">Room<b>${esc(d.room)}</b></div>
+        ${d.with.length ? `<div class="lbl">Duty with</div><div class="ppl2">${d.with.map((i) => pchip(i, d.ciList.includes(i))).join('')}</div>` : '<div class="rm">Alone in this room</div>'}
+      </div></article>`).join('')}</div>` : '<div class="msg">No duty found for this initial.</div>';
+    $('sheet').innerHTML = paperHead(c, 'Faculty Code', iniBtn(ini, false), f ? [f.name, f.phones[0]].filter(Boolean).join(' · ') : '', 'Total Duties', ds.length) +
       `<table class="t"><thead><tr><th>Date &amp; Day</th><th>Shift &amp; Time</th><th>Room</th><th>Duty Type</th><th>Duty With</th><th>CI</th></tr></thead><tbody>` +
-      (ds.length ? ds.map((d) => `<tr class="${d.date < today ? 'past' : ''}"><td class="l" data-l="Date & Day">${esc(d.dateLabel)} ${esc(d.day)}</td><td data-l="Shift & Time" style="white-space:nowrap">${esc(d.shiftDisplay)}</td><td data-l="Room">${esc(d.room)}</td><td data-l="Duty Type">${esc(d.type)}</td><td data-l="Duty With">${people(d.with, true)}</td><td data-l="CI" class="ci">${people(d.ciList, false)}</td></tr>`).join('')
-        : '<tr><td colspan="6">No duty found for this initial.</td></tr>') +
-      `</tbody></table></div><p class="note">Tap any initial for the full name and phone number. Past duties are greyed out.</p>`;
-    show('view'); setHash('fac-' + ini);
+      (ds.length ? ds.map((d) => `<tr class="${d.date < t ? 'past' : ''}"><td class="l">${esc(d.dateLabel)} ${esc(d.day)}</td><td style="white-space:nowrap">${esc(d.shiftDisplay)}</td><td>${esc(d.room)}</td><td>${esc(d.type)}</td><td>${ppl(d.with, true)}</td><td class="ci">${ppl(d.ciList, false)}</td></tr>`).join('')
+        : '<tr><td colspan="6">No duty found.</td></tr>') + '</tbody></table></div><p class="note">Tap an initial for name and phone. Past duties are greyed out.</p>';
+    open('fac-' + ini);
   }
+
+  function slotCards(slots, showDate) {
+    const t = todayKey(); let lastDay = '';
+    return `<div class="list">${slots.map((d) => {
+      const head = !showDate && d.shiftDisplay !== lastDay ? `<div class="day">${esc(d.shiftDisplay)}</div>` : ''; lastDay = d.shiftDisplay;
+      return `${head}<article class="dc${d.date < t ? ' past' : ''}">${showDate ? dateBox(d) : `<div class="dd"><b style="font-size:20px">${esc(d.room)}</b><span>Room</span></div>`}<div class="db">
+        ${showDate ? `<div class="r1"><span class="time">${esc(d.shiftDisplay)}</span>${rel(d.date) ? `<span class="tg now">${rel(d.date)}</span>` : ''}</div>` : ''}
+        <div class="ppl2">${d.facs.map((i) => pchip(i, d.ciList.includes(i))).join('')}</div>
+      </div></article>`;
+    }).join('')}</div>`;
+  }
+
   function showRoom(room) {
-    const c = cfg(); const ds = Parser.roomDuties(S.sched, room); const today = todayKey();
+    const c = cfg(); const ds = Parser.roomDuties(S.sched, room); const t = todayKey();
     S.cur = { kind: 'room', key: room };
-    $('sheet').innerHTML = sheetHead(c, 'Room', esc(room), '', 'Total Slots', ds.length) +
+    $('vhead').innerHTML = `<div class="vhead"><div class="who"><div class="av" style="border-radius:16px">${esc(room)}</div><div><h2>Room ${esc(room)}</h2><p>${esc(c.title)}</p></div></div>
+      ${stats([[ds.length, 'Exam slots'], [ds.filter((d) => d.date >= t).length, 'Remaining'], [new Set(ds.flatMap((d) => d.facs)).size, 'Invigilators']])}</div>`;
+    $('cards').innerHTML = slotCards(ds, true);
+    $('sheet').innerHTML = paperHead(c, 'Room', esc(room), '', 'Total Slots', ds.length) +
       `<table class="t"><thead><tr><th>Date &amp; Day</th><th>Shift &amp; Time</th><th>Invigilators</th><th>CI</th></tr></thead><tbody>` +
-      ds.map((d) => `<tr class="${d.date < today ? 'past' : ''}"><td class="l" data-l="Date & Day">${esc(d.dateLabel)} ${esc(d.day)}</td><td data-l="Shift & Time" style="white-space:nowrap">${esc(d.shiftDisplay)}</td><td data-l="Invigilators">${people(d.facs, true)}</td><td data-l="CI" class="ci">${people(d.ciList, false)}</td></tr>`).join('') +
-      `</tbody></table></div><p class="note">Tap any initial for the full name and phone number.</p>`;
-    show('view'); setHash('room-' + room.replace(/[^A-Za-z0-9-]/g, ''));
+      ds.map((d) => `<tr class="${d.date < t ? 'past' : ''}"><td class="l">${esc(d.dateLabel)} ${esc(d.day)}</td><td style="white-space:nowrap">${esc(d.shiftDisplay)}</td><td>${ppl(d.facs, true)}</td><td class="ci">${ppl(d.ciList, false)}</td></tr>`).join('') +
+      '</tbody></table></div><p class="note">Tap an initial for name and phone.</p>';
+    open('room-' + room.replace(/[^A-Za-z0-9-]/g, ''));
   }
+
+  function showDate(date) {
+    const c = cfg(); const ds = Parser.dateDuties(S.sched, date); if (!ds.length) return showHome();
+    const d0 = ds[0];
+    S.cur = { kind: 'date', key: date, label: `${d0.dateLabel} ${d0.day}` };
+    $('vhead').innerHTML = `<div class="vhead"><div class="who">${dateBox(d0).replace('class="dd"', 'class="dd" style="width:62px"')}<div><h2>${esc(d0.day)}, ${esc(d0.dateLabel)}</h2><p>${rel(date) ? esc(rel(date)) + ' · ' : ''}${esc(c.title)}</p></div></div>
+      ${stats([[new Set(ds.map((d) => d.slot)).size, 'Shifts'], [ds.length, 'Rooms in use'], [ds.reduce((n, d) => n + d.facs.length, 0), 'Duties']])}</div>`;
+    $('cards').innerHTML = slotCards(ds, false);
+    $('sheet').innerHTML = paperHead(c, 'Date', esc(`${d0.dateLabel} ${d0.day}`), '', 'Rooms in use', ds.length) +
+      `<table class="t"><thead><tr><th>Shift &amp; Time</th><th>Room</th><th>Invigilators</th><th>CI</th></tr></thead><tbody>` +
+      ds.map((d) => `<tr><td style="white-space:nowrap">${esc(d.shiftDisplay)}</td><td>${esc(d.room)}</td><td>${ppl(d.facs, true)}</td><td class="ci">${ppl(d.ciList, false)}</td></tr>`).join('') +
+      '</tbody></table></div><p class="note">Tap an initial for name and phone.</p>';
+    open('date-' + date);
+  }
+
+  function open(hash) { applyMode(); show('view'); setHash(hash); window.scrollTo(0, 0); }
+  function applyMode() {
+    const mode = store.get('mode') || (window.innerWidth < 760 ? 'cards' : 'sheet');
+    $('cards').hidden = mode !== 'cards'; $('sheet').hidden = mode !== 'sheet';
+    document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+  }
+
   function showHome() {
     S.cur = null;
-    if (!S.sched && !ADMIN) { $('empty').textContent = 'The duty list has not been published yet. Please check back later.'; show('empty'); return; }
-    if (!S.sched) { $('empty').textContent = 'Upload a duty list (Excel, CSV or PDF) above to begin. Adding the faculty list lets you see full names and phone numbers.'; show('empty'); return; }
+    if (!S.sched) {
+      $('empty').textContent = ADMIN ? 'Upload a duty list (Excel, CSV or PDF) above to begin.' : 'The duty list has not been published yet. Please check back later.';
+      show('empty'); setHash(''); return;
+    }
+    const q = lc(S.q.trim()); const t = todayKey();
     const counts = {}; S.sched.duties.forEach((d) => { counts[d.fac] = (counts[d.fac] || 0) + 1; });
-    $('facChips').innerHTML = Parser.allFaculty(S.sched).map((i) => `<button class="chip" type="button" data-go="fac-${esc(i)}">${esc(i)}<span>${counts[i]}${S.fac[i] ? ' · ' + esc(S.fac[i].name) : ''}</span></button>`).join('');
-    $('roomChips').innerHTML = Parser.allRooms(S.sched).map((r) => `<button class="chip" type="button" data-go="room-${esc(r)}">${esc(r)}</button>`).join('');
+    const facs = Parser.allFaculty(S.sched).filter((i) => !q || lc(i).includes(q) || lc(fname(i)).includes(q));
+    const rooms = Parser.allRooms(S.sched).filter((r) => !q || lc(r).includes(q.replace(/^room\s*/, '')));
+    const dates = Parser.allDates(S.sched).filter((d) => !q || d.dateLabel.includes(q) || lc(d.day).includes(q) || d.date.includes(q));
+    $('nFac').textContent = facs.length; $('nRoom').textContent = rooms.length; $('nDate').textContent = dates.length;
+    // when the search only matches in one tab, jump to it
+    if (q) { const has = { fac: facs.length, room: rooms.length, date: dates.length }; if (!has[S.tab]) S.tab = ['fac', 'room', 'date'].find((k) => has[k]) || S.tab; }
+    document.querySelectorAll('.tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === S.tab)));
+    let html = '';
+    if (S.tab === 'fac') html = facs.map((i) => `<button class="tile" type="button" data-go="fac-${esc(i)}"><span class="av"${avs(i)}>${esc(i)}</span><span><b>${esc(fname(i) || i)}</b><small>${counts[i]} dut${counts[i] === 1 ? 'y' : 'ies'}</small></span></button>`).join('');
+    if (S.tab === 'room') { const rc = {}; Parser.allRooms(S.sched).forEach((r) => { rc[r] = Parser.roomDuties(S.sched, r).length; }); html = rooms.map((r) => `<button class="tile room" type="button" data-go="room-${esc(r.replace(/[^A-Za-z0-9-]/g, ''))}"><span class="av">${esc(r)}</span><span><b>Room ${esc(r)}</b><small>${rc[r]} slots</small></span></button>`).join(''); }
+    if (S.tab === 'date') html = dates.map((d) => { const p = dparts(d); return `<button class="tile dt${d.date === t ? ' today' : ''}${d.date < t ? ' past' : ''}" type="button" data-go="date-${esc(d.date)}"><span class="av"><span>${esc(p.d)}</span><i>${esc(p.m)}</i></span><span><b>${esc(d.day)}${rel(d.date) ? ' · ' + rel(d.date) : ''}</b><small>${d.slots} rooms · ${d.n} duties</small></span></button>`; }).join('');
+    $('tiles').innerHTML = html || `<div class="empty">Nothing matches “${esc(S.q)}”.</div>`;
     show('home'); setHash('');
   }
   function show(id) { ['empty', 'view', 'home'].forEach((x) => { $(x).hidden = x !== id; }); }
@@ -152,110 +210,111 @@
 
   function refresh() {
     $('dutySt').textContent = S.sched ? `✓ ${S.dutySrc} — ${S.sched.duties.length} duties, ${Parser.allFaculty(S.sched).length} faculty` : 'Not loaded';
-    $('facSt').textContent = Object.keys(S.fac).length ? `✓ ${S.facSrc} — ${Object.keys(S.fac).length} members` : 'Not found in the duty list — please upload';
+    $('facSt').textContent = Object.keys(S.fac).length ? `✓ ${S.facSrc} — ${Object.keys(S.fac).length} members` : 'Not found in the duty file — please upload';
     $('facDrop').hidden = !!S.facBuiltIn;
     $('facNote').hidden = !S.facBuiltIn;
     $('facNote').textContent = S.facBuiltIn ? `✓ Faculty list found inside the duty file — ${Object.keys(S.fac).length} members` : '';
-    if (S.sched) {
-      const ds = S.sched.duties; $('metaLine').textContent = `${cfg().title} · ${ds[0].dateLabel} to ${ds[ds.length - 1].dateLabel}`;
-      const opts = Parser.allFaculty(S.sched).map((i) => `<option value="${esc(i)}">${esc(S.fac[i] ? S.fac[i].name : 'Faculty')}</option>`)
-        .concat(Parser.allRooms(S.sched).map((r) => `<option value="${esc(r)}">Room</option>`));
-      $('qList').innerHTML = opts.join('');
-    }
+    if (S.sched) { const ds = S.sched.duties; $('metaLine').textContent = `${cfg().title} · ${ds[0].dateLabel} – ${ds[ds.length - 1].dateLabel}`; }
     route();
   }
   function route() {
     const h = decodeURIComponent(location.hash.slice(1));
-    if (S.sched && /^fac-/.test(h)) return showFaculty(h.slice(4).toUpperCase());
-    if (S.sched && /^room-/.test(h)) { const r = Parser.allRooms(S.sched).find((x) => x.replace(/[^A-Za-z0-9-]/g, '') === h.slice(5)); if (r) return showRoom(r); }
-    if (S.cur && S.sched) return S.cur.kind === 'fac' ? showFaculty(S.cur.key) : showRoom(S.cur.key);
+    if (S.sched) {
+      if (/^fac-/.test(h)) return showFaculty(h.slice(4).toUpperCase());
+      if (/^room-/.test(h)) { const r = Parser.allRooms(S.sched).find((x) => x.replace(/[^A-Za-z0-9-]/g, '') === h.slice(5)); if (r) return showRoom(r); }
+      if (/^date-/.test(h)) return showDate(h.slice(5));
+    }
     showHome();
   }
 
-  function search(q) {
-    q = q.trim(); if (!q || !S.sched) return;
-    const facs = Parser.allFaculty(S.sched), rooms = Parser.allRooms(S.sched);
+  /* Enter in search: open the single best match */
+  function searchEnter() {
+    const q = S.q.trim(); if (!q || !S.sched) return;
     const up = q.toUpperCase();
-    if (facs.includes(up)) return showFaculty(up);
-    const room = rooms.find((r) => r.toUpperCase() === up.replace(/^ROOM\s*/, ''));
-    if (room) return showRoom(room);
-    const byName = Object.values(S.fac).filter((f) => f.name.toLowerCase().includes(q.toLowerCase()) && facs.includes(f.initial));
-    if (byName.length === 1) return showFaculty(byName[0].initial);
-    const rr = rooms.filter((r) => r.toUpperCase().startsWith(up));
-    const list = byName.map((f) => `<button class="chip" type="button" data-go="fac-${esc(f.initial)}">${esc(f.initial)}<span>${esc(f.name)}</span></button>`)
-      .concat(rr.map((r) => `<button class="chip" type="button" data-go="room-${esc(r)}">Room ${esc(r)}</button>`));
-    $('empty').innerHTML = list.length ? `<p style="margin-top:0">Did you mean:</p><div class="chips">${list.join('')}</div>` : `No faculty or room matches “${esc(q)}”. <button class="btn" type="button" data-go="">Show all</button>`;
-    show('empty');
+    if (Parser.allFaculty(S.sched).includes(up)) return go('fac-' + up);
+    const room = Parser.allRooms(S.sched).find((r) => r.toUpperCase() === up.replace(/^ROOM\s*/, '')); if (room) return go('room-' + room.replace(/[^A-Za-z0-9-]/g, ''));
+    const p = Parser.parseDate(q.length <= 5 ? q + '.' + new Date().getFullYear() : q);
+    if (p) { const k = `${p.y}-${pad(p.m)}-${pad(p.d)}`; if (Parser.dateDuties(S.sched, k).length) return go('date-' + k); }
+    const tiles = $('tiles').querySelectorAll('[data-go]'); if (tiles.length === 1) return go(tiles[0].dataset.go);
+    showHome();
   }
+  function go(h) { location.hash = h; }
 
   /* ---------- popup ---------- */
   function openDlg(ini) {
     const f = S.fac[ini];
     $('dlgIni').textContent = ini;
     $('dlgName').textContent = f ? f.name : 'Not in the faculty list';
-    $('dlgDes').textContent = f ? [f.designation, f.subject].filter(Boolean).join(' · ') : (Object.keys(S.fac).length ? 'This initial is not in the uploaded faculty list.' : 'Upload the faculty list to see names and phone numbers.');
-    $('dlgPh').innerHTML = f ? f.phones.map((p) => `<div><a href="tel:${esc(p)}">${esc(p)}</a></div>`).join('') : '';
+    $('dlgDes').textContent = f ? [f.designation, f.subject].filter(Boolean).join(' · ') : (Object.keys(S.fac).length ? 'This initial is not in the faculty list.' : 'No faculty list loaded.');
+    $('dlgPh').innerHTML = f ? f.phones.map((p) => `<a class="call" href="tel:${esc(p)}">${esc(p)} <span>Call</span></a>`).join('') : '';
     $('dlgMail').textContent = f && f.email ? f.email : '';
-    $('dlgView').hidden = !(S.sched && Parser.allFaculty(S.sched).includes(ini));
-    $('dlgView').dataset.ini = ini;
+    const can = S.sched && Parser.allFaculty(S.sched).includes(ini) && !(S.cur && S.cur.kind === 'fac' && S.cur.key === ini);
+    $('dlgView').hidden = !can; $('dlgView').dataset.ini = ini;
     $('dlg').hidden = false; $('dlgClose').focus();
   }
   const closeDlg = () => { $('dlg').hidden = true; };
 
   /* ---------- PDF ---------- */
-  function buildPdf(kind, key) {
+  function buildPdf(cur) {
     const doc = PdfGen.newDoc(); const c = cfg();
-    if (kind === 'fac') PdfGen.drawSheet(doc, PdfGen.facultyOpts(c, key, Parser.facultyDuties(S.sched, key), S.fac));
-    else if (kind === 'room') PdfGen.drawSheet(doc, PdfGen.roomOpts(c, key, Parser.roomDuties(S.sched, key), S.fac));
-    else Parser.allFaculty(S.sched).forEach((ini, i) => { if (i) doc.addPage(); PdfGen.drawSheet(doc, PdfGen.facultyOpts(c, ini, Parser.facultyDuties(S.sched, ini), S.fac)); });
+    if (!cur) Parser.allFaculty(S.sched).forEach((ini, i) => { if (i) doc.addPage(); PdfGen.drawSheet(doc, PdfGen.facultyOpts(c, ini, Parser.facultyDuties(S.sched, ini), S.fac)); });
+    else if (cur.kind === 'fac') PdfGen.drawSheet(doc, PdfGen.facultyOpts(c, cur.key, Parser.facultyDuties(S.sched, cur.key), S.fac));
+    else if (cur.kind === 'room') PdfGen.drawSheet(doc, PdfGen.roomOpts(c, cur.key, Parser.roomDuties(S.sched, cur.key), S.fac));
+    else PdfGen.drawSheet(doc, PdfGen.dateOpts(c, cur.label, Parser.dateDuties(S.sched, cur.key), S.fac));
     return doc;
   }
   const fileTag = () => (cfg().title.match(/(spring|summer|fall)\s*\d{4}/i) || ['Exam'])[0].replace(/\s+/g, '');
+  const pdfName = (cur) => `${cur.kind === 'fac' ? cur.key : cur.kind === 'room' ? 'Room-' + cur.key : 'Date-' + cur.label.split(' ')[0]}_Invigilation_${fileTag()}.pdf`;
 
   /* ---------- events ---------- */
   wireUpload('dutyDrop', 'dutyFile', 'dutySt', loadDuty);
   wireUpload('facDrop', 'facFile', 'facSt', loadFac);
-  $('searchForm').addEventListener('submit', (e) => { e.preventDefault(); search($('q').value); });
-  $('q').addEventListener('change', () => { const v = $('q').value.trim().toUpperCase(); if (S.sched && (Parser.allFaculty(S.sched).includes(v) || Parser.allRooms(S.sched).includes(v))) search(v); });
+  $('q').addEventListener('input', () => { S.q = $('q').value; $('qx').hidden = !S.q; if (S.cur) setHash(''); showHome(); });
+  $('qx').addEventListener('click', () => { $('q').value = S.q = ''; $('qx').hidden = true; showHome(); $('q').focus(); });
+  $('searchForm').addEventListener('submit', (e) => { e.preventDefault(); $('q').blur(); searchEnter(); });
+  $('homeLink').addEventListener('click', () => { $('q').value = S.q = ''; $('qx').hidden = true; showHome(); });
+  document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => { S.tab = b.dataset.tab; store.set('tab', S.tab); showHome(); }));
+  document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { store.set('mode', b.dataset.mode); applyMode(); }));
   document.addEventListener('click', (e) => {
-    const go = e.target.closest('[data-go]');
-    if (go) { const v = go.dataset.go; if (!v) return showHome(); location.hash = v; return; }
-    const ini = e.target.closest('.ini'); if (ini) return openDlg(ini.dataset.ini);
+    const g = e.target.closest('[data-go]'); if (g) { go(g.dataset.go); return; }
+    const ini = e.target.closest('[data-ini]'); if (ini) { openDlg(ini.dataset.ini); return; }
     if (e.target === $('dlg')) closeDlg();
   });
   $('dlgClose').addEventListener('click', closeDlg);
-  $('dlgView').addEventListener('click', () => { closeDlg(); location.hash = 'fac-' + $('dlgView').dataset.ini; });
+  $('dlgView').addEventListener('click', () => { closeDlg(); go('fac-' + $('dlgView').dataset.ini); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDlg(); });
-  $('backBtn').addEventListener('click', () => { S.cur = null; showHome(); });
-  $('pdfBtn').addEventListener('click', () => { if (S.cur) buildPdf(S.cur.kind, S.cur.key).save(`${S.cur.kind === 'fac' ? S.cur.key : 'Room-' + S.cur.key}_Invigilation_${fileTag()}.pdf`); });
+  $('backBtn').addEventListener('click', () => showHome());
+  $('pdfBtn').addEventListener('click', () => { if (S.cur) buildPdf(S.cur).save(pdfName(S.cur)); });
   $('printBtn').addEventListener('click', () => {
-    if (!S.cur) return; const doc = buildPdf(S.cur.kind, S.cur.key); doc.autoPrint();
-    const w = window.open(doc.output('bloburl'), '_blank'); if (!w) doc.save('print.pdf');
+    if (!S.cur) return; const doc = buildPdf(S.cur); doc.autoPrint();
+    const w = window.open(doc.output('bloburl'), '_blank'); if (!w) doc.save(pdfName(S.cur));
   });
-  $('allPdfBtn').addEventListener('click', () => { if (S.sched) buildPdf('all').save(`All_Faculty_Invigilation_${fileTag()}.pdf`); });
+  $('allPdfBtn').addEventListener('click', () => { if (S.sched) buildPdf(null).save(`All_Faculty_Invigilation_${fileTag()}.pdf`); });
   $('clearBtn').addEventListener('click', async () => {
     ['sched', 'dutySrc', 'fac', 'facSrc'].forEach(store.del);
-    S.sched = null; S.fac = {}; S.dutySrc = S.facSrc = ''; S.facBuiltIn = false; S.cur = null;
+    Object.assign(S, { sched: null, fac: {}, dutySrc: '', facSrc: '', facBuiltIn: false, cur: null });
     await loadDefaults(); refresh();
   });
   window.addEventListener('hashchange', () => {
-    if (location.hash === '#admin' || location.hash === '#user') { ADMIN = checkAdmin(); location.reload(); return; }
-    route();
+    if (location.hash === '#admin' || location.hash === '#user') { checkAdmin(); location.reload(); return; }
+    closeDlg(); route();
   });
 
-  /* ---------- start: saved uploads, else files in data/ ---------- */
+  /* ---------- start: admin's saved uploads, else the published files in data/ ---------- */
   async function loadDefaults() {
     let conf = null;
     try { const r = await fetch('data/config.json', { cache: 'no-cache' }); if (r.ok) conf = await r.json(); } catch (e) { /* no defaults */ }
     if (!conf) return;
-    if (conf.university && !store.get('uni')) store.set('uni', conf.university);
+    if (conf.university) S.uniDefault = conf.university;
     const get = async (p) => { const r = await fetch(p, { cache: 'no-cache' }); if (!r.ok) throw new Error(p); return r.arrayBuffer(); };
     try { if (!S.sched && conf.duty) await loadDuty(await get(conf.duty), conf.duty.split('/').pop(), false); } catch (e) { console.warn(e); }
     try { if (!Object.keys(S.fac).length && conf.faculty) await loadFac(await get(conf.faculty), conf.faculty.split('/').pop(), false); } catch (e) { console.warn(e); }
   }
   (async () => {
-    const sc = ADMIN && store.get('sched'); if (sc && sc.duties) { S.sched = sc; S.dutySrc = store.get('dutySrc') || 'saved upload'; }
-    const fc = ADMIN && store.get('fac'); if (fc && Object.keys(fc).length) { S.fac = fc; S.facSrc = store.get('facSrc') || 'saved upload'; S.facBuiltIn = /\(built in\)$/.test(S.facSrc); }
+    if (ADMIN) {
+      const sc = store.get('sched'); if (sc && sc.duties) { S.sched = sc; S.dutySrc = store.get('dutySrc') || 'saved upload'; }
+      const fc = store.get('fac'); if (fc && Object.keys(fc).length) { S.fac = fc; S.facSrc = store.get('facSrc') || 'saved upload'; S.facBuiltIn = /\(built in\)$/.test(S.facSrc); }
+    }
     await loadDefaults();
     refresh();
   })();

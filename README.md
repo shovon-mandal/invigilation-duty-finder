@@ -8,12 +8,13 @@
 | 🚪 Leave admin mode | https://shovon-mandal.github.io/invigilation-duty-finder/#user |
 | 👤 Example: one faculty | https://shovon-mandal.github.io/invigilation-duty-finder/#fac-SM |
 | 🚪 Example: one room | https://shovon-mandal.github.io/invigilation-duty-finder/#room-106 |
+| 📅 Example: one date | https://shovon-mandal.github.io/invigilation-duty-finder/#date-2026-12-15 |
 | 📁 Published data files | https://github.com/shovon-mandal/invigilation-duty-finder/tree/main/data |
 | ✏️ Change the default duty file | https://github.com/shovon-mandal/invigilation-duty-finder/edit/main/data/config.json |
 | ⬆️ Upload a new file to `data/` | https://github.com/shovon-mandal/invigilation-duty-finder/upload/main/data |
 | ⚙️ GitHub Pages settings | https://github.com/shovon-mandal/invigilation-duty-finder/settings/pages |
 
-Any faculty page can be shared as `…/#fac-INITIAL`, any room as `…/#room-NUMBER`.
+Any faculty page can be shared as `…/#fac-INITIAL`, any room as `…/#room-NUMBER`, any date as `…/#date-YYYY-MM-DD`.
 
 A static web app (works on GitHub Pages) for exam invigilation duty lists.
 
@@ -24,6 +25,8 @@ A static web app (works on GitHub Pages) for exam invigilation duty lists.
 - **Search** by faculty initial, name or room number.
 - **Faculty sheet** — date, shift & time, room, duty type, *Duty With* (initial big, name + phone small), CI.
 - **Room sheet** — every slot in that room with all invigilators and the CI.
+- **Date view** — every shift and room on one day.
+- Phones get cards (next duty highlighted, tap to call); larger screens get the printed-sheet look. Switch with Cards / Sheet.
 - Tap any initial to see full name, designation and phone.
 - **Download PDF / Print** — always exactly one A4 page (rows shrink to fit). "Download all faculty" gives one page per faculty.
 

@@ -3,138 +3,210 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2e75b6">
 <title>Invigilation Duty Finder</title>
-<meta name="claude:search" content="A tool that reads an exam invigilation duty list (Excel, CSV or PDF) and a faculty list, then lets you search by faculty initial, name or room number. Each result is a one-page A4 duty sheet you can download as PDF or print, with co-invigilators' names and phone numbers. Looks like a printed university duty roster in blue.">
+<meta name="claude:search" content="A tool that reads an exam invigilation duty list (Excel, CSV or PDF) and a faculty list, then lets you look up duties by faculty, room or date. Duties show as cards on phones and as a printed roster sheet on larger screens, with one-page A4 PDF download. Looks like a blue university duty roster.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE: a department office notice — clear, official, quick to use on a phone.
-   IDEA: the printed duty roster itself; the web view is the same sheet you print.
-   PICTURE: the A4 sheet preview, live, right under the search.
-   COLOUR and TYPE: roster blue #2e75b6, pale blue cells, red for CI; Inter Tight + Inter.
-   LAYOUT: band with upload + search, then the sheet; chips for quick picks. */
-:root{color-scheme:light dark;--bg:light-dark(#f4f7fb,#0f1722);--card:light-dark(#fff,#16212f);--ink:light-dark(#14202c,#e6edf5);--mute:light-dark(#5a6b7c,#9db0c3);--blue:#2e75b6;--blue2:light-dark(#6fa8dc,#3d78b0);--pale:light-dark(#eaf2fa,#1b2c40);--line:light-dark(#c9d6e3,#2a3c52);--red:light-dark(#c00000,#ff6b6b)}
+/* VOICE: a department office notice — clear, official, quick on a phone.
+   IDEA: the printed duty roster; on phones each row becomes a card you can act on.
+   PICTURE: your next duty, big, under the search; then the full list.
+   COLOUR and TYPE: roster blue #2e75b6, pale blue fields, red for CI; Inter Tight + Inter.
+   LAYOUT: compact blue header with search, tabs, cards; sticky actions at the bottom on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#f2f6fb,#0e1621);--card:light-dark(#fff,#16212e);--ink:light-dark(#13202d,#e7eef6);--mute:light-dark(#5b6c7d,#9fb2c5);--blue:#2e75b6;--blue-d:light-dark(#1f5f99,#8cc0ee);--pale:light-dark(#e8f1fa,#1a2a3d);--line:light-dark(#d7e2ee,#263a50);--red:light-dark(#c00000,#ff7b7b);--sh:0 1px 2px rgba(10,40,70,.06),0 4px 16px rgba(10,40,70,.07)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.1;margin:0}
-button,input,select{font:inherit}
-.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:8px}
+button,input{font:inherit;color:inherit}
+a{color:var(--blue-d)}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
 .btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
-.btn:focus-visible,input:focus-visible,.chip:focus-visible,.ini:focus-visible{outline:3px solid var(--blue2);outline-offset:2px}
-.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn svg{width:18px;height:18px}
+:focus-visible{outline:3px solid #6fa8dc;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
 <style>
-.top{background:var(--blue);color:#fff;padding:22px max(5vw,16px) 26px}
-.top .in{max-width:1100px;margin:auto;display:grid;gap:18px}
-.top h1{font-size:clamp(26px,4vw,38px)}
-.top p{margin:4px 0 0;opacity:.9}
-.ups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
-.up{background:rgba(255,255,255,.12);border:1.5px dashed rgba(255,255,255,.55);border-radius:14px;padding:14px;display:grid;gap:8px;cursor:pointer;transition:background .15s}
+.top{background:var(--blue);color:#fff;padding:18px max(5vw,16px) 20px}
+.top .in{max-width:1100px;margin:auto;display:grid;gap:14px}
+.brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.brand h1{font-size:clamp(22px,4.4vw,34px);cursor:pointer}
+.adm{font:600 12px Inter,sans-serif;background:#fff;color:var(--blue);border-radius:999px;padding:4px 10px}
+.adm a{color:#c00000}
+.meta{margin:2px 0 0;opacity:.92;font-size:14px}
+.sbox{position:relative}
+.sbox svg{position:absolute;left:14px;top:50%;width:20px;height:20px;transform:translateY(-50%);color:#5b6c7d;pointer-events:none}
+.sbox input{width:100%;min-height:52px;border-radius:14px;border:0;padding:0 44px;font-size:17px;background:#fff;color:#13202d;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.sbox input::-webkit-search-cancel-button{display:none}
+.sbox .x{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;background:none;color:#5b6c7d;font-size:24px;cursor:pointer;border-radius:10px}
+.ups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}
+.up{background:rgba(255,255,255,.12);border:1.5px dashed rgba(255,255,255,.55);border-radius:14px;padding:12px 14px;display:grid;gap:6px;cursor:pointer}
 .up:hover,.up.drag{background:rgba(255,255,255,.22)}
-.up b{font-size:16px}.up small{opacity:.9;font-size:13px}
-.up .st{font-size:13px;background:rgba(0,0,0,.18);border-radius:8px;padding:4px 8px;justify-self:start}
+.up small{opacity:.9;font-size:13px;line-height:1.35}
+.up .st{font-size:13px;background:rgba(0,0,0,.2);border-radius:8px;padding:3px 8px;justify-self:start}
 .up input{display:none}
-.ups[hidden]{display:none}
-.search{display:flex;gap:10px;flex-wrap:wrap}
-.search input{flex:1 1 260px;min-height:50px;border-radius:12px;border:0;padding:0 16px;font-size:17px;background:#fff;color:#14202c}
-.search .btn{background:#fff;color:var(--blue);border:0;min-height:50px}
+.upx{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.upx .btn{background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.4);min-height:38px;font-size:14px}
 </style>
 <header class="top"><div class="in">
-  <div><h1>Invigilation Duty Finder <span id="adminTag" hidden style="font:600 13px Inter,sans-serif;background:#fff;color:#2e75b6;border-radius:999px;padding:4px 10px;vertical-align:middle">Admin · <a href="#user" style="color:#c00000">exit</a></span></h1><p id="metaLine">Upload the duty list and the faculty list, then search by initial, name or room.</p></div>
-  <div class="ups">
-    <label class="up" id="dutyDrop"><b>Duty list</b><small>Excel, CSV or PDF — matrix or list format. A faculty list inside the same file (extra sheet or page) is picked up too.</small><span class="st" id="dutySt">Not loaded</span><span class="st" id="facNote" hidden></span><input type="file" id="dutyFile" accept=".xlsx,.xls,.xlsm,.csv,.ods,.pdf"></label>
-    <label class="up" id="facDrop"><b>Faculty list</b><small>Excel, CSV or PDF — name, initial, phone</small><span class="st" id="facSt">Not loaded</span><input type="file" id="facFile" accept=".xlsx,.xls,.xlsm,.csv,.ods,.pdf"></label>
+  <div>
+    <div class="brand"><h1 id="homeLink" title="Home">Invigilation Duty Finder</h1><span class="adm" id="adminTag" hidden>Admin · <a href="#user">exit</a></span></div>
+    <p class="meta" id="metaLine">Search your exam duties by initial, name, room or date.</p>
   </div>
-  <form class="search" id="searchForm" autocomplete="off">
-    <input id="q" list="qList" type="search" placeholder="Faculty initial, name, or room number (e.g. SM, Shovon, 306)" aria-label="Search">
-    <datalist id="qList"></datalist>
-    <button class="btn" type="submit">Search</button>
+  <div id="adminBox" hidden>
+    <div class="ups">
+      <label class="up" id="dutyDrop"><b>Duty list</b><small>Excel, CSV or PDF. A faculty list in the same file (extra sheet or page) is read too.</small><span class="st" id="dutySt">Not loaded</span><span class="st" id="facNote" hidden></span><input type="file" id="dutyFile" accept=".xlsx,.xls,.xlsm,.csv,.ods,.pdf"></label>
+      <label class="up" id="facDrop"><b>Faculty list</b><small>Excel, CSV or PDF with name, initial and mobile number.</small><span class="st" id="facSt">Not loaded</span><input type="file" id="facFile" accept=".xlsx,.xls,.xlsm,.csv,.ods,.pdf"></label>
+    </div>
+    <div class="upx"><button class="btn" id="clearBtn" type="button">Clear my uploads</button><button class="btn" id="allPdfBtn" type="button">Download all faculty (PDF)</button></div>
+  </div>
+  <form class="sbox" id="searchForm" autocomplete="off" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" enterkeyhint="search" placeholder="Initial, name, room or date" aria-label="Search by initial, name, room or date">
+    <button class="x" id="qx" type="button" aria-label="Clear search" hidden>×</button>
   </form>
 </div></header>
 
 <style>
-main{max-width:1100px;margin:auto;padding:22px max(4vw,14px) 60px;display:grid;gap:22px}
-.msg{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
-.picks h2{font-size:18px;margin:0 0 10px}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:6px}
-.chip span{font-weight:500;color:var(--mute);font-size:13px}
-.chip:hover{border-color:var(--blue)}
-.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.bar .sp{flex:1}
+main{max-width:1100px;margin:auto;padding:18px max(4vw,14px) 110px;display:grid;gap:18px}
+.msg{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:var(--sh)}
+.tabs{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:5px;box-shadow:var(--sh);position:sticky;top:8px;z-index:5}
+.tab{flex:1;min-height:42px;border:0;border-radius:10px;background:none;font-weight:600;cursor:pointer;color:var(--mute)}
+.tab[aria-selected=true]{background:var(--blue);color:#fff}
+.tab span{font-weight:500;opacity:.8;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:10px;margin-top:14px}
+.tile{display:flex;align-items:center;gap:12px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;cursor:pointer;box-shadow:var(--sh);min-height:66px;color:var(--ink)}
+.tile:hover{border-color:var(--blue)}
+.av{flex:none;width:46px;height:46px;border-radius:50%;background:var(--pale);color:var(--blue-d);display:grid;place-items:center;font:800 14px "Inter Tight",sans-serif}
+.tile b{display:block;font-size:15px;line-height:1.25}
+.tile small{color:var(--mute);font-size:13px}
+.tile .av[style]{font-size:11px!important}
+.tile.room .av{border-radius:12px;font-size:16px}
+.tile.dt .av{border-radius:12px;line-height:1;font-size:18px;align-content:center;gap:2px}
+.tile.dt .av i{font:600 10px Inter;font-style:normal;text-transform:uppercase}
+.tile.today{box-shadow:0 0 0 2px var(--blue) inset}
+.tile.past{opacity:.6}
+.empty{color:var(--mute);padding:24px;text-align:center;grid-column:1/-1}
+@media(max-width:520px){.grid{grid-template-columns:1fr 1fr;gap:8px}.tile{padding:10px;gap:10px}.tile .av{width:40px;height:40px;font-size:13px}.tile b{font-size:14px}}
 </style>
 <main id="main">
-  <section class="msg" id="empty">Loading…</section>
-  <section id="view" hidden>
-    <div class="bar" style="margin-bottom:12px">
-      <button class="btn" id="backBtn" type="button">← All</button><span class="sp"></span>
-      <button class="btn" id="printBtn" type="button">Print</button>
-      <button class="btn pri" id="pdfBtn" type="button">Download PDF</button>
-    </div>
-    <div id="sheet"></div>
-  </section>
+  <section class="msg" id="empty">Loading the duty list…</section>
+
   <section id="home" hidden>
-    <div class="bar" style="margin-bottom:14px"><span class="sp"></span>
-      <button class="btn" id="clearBtn" type="button">Clear uploads</button>
-      <button class="btn pri" id="allPdfBtn" type="button">Download all faculty (PDF)</button>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" type="button" data-tab="fac" aria-selected="true">Faculty <span id="nFac"></span></button>
+      <button class="tab" role="tab" type="button" data-tab="room" aria-selected="false">Rooms <span id="nRoom"></span></button>
+      <button class="tab" role="tab" type="button" data-tab="date" aria-selected="false">Dates <span id="nDate"></span></button>
     </div>
-    <div class="picks"><h2>Faculty</h2><div class="chips" id="facChips"></div></div>
-    <div class="picks" style="margin-top:20px"><h2>Rooms</h2><div class="chips" id="roomChips"></div></div>
+    <div class="grid" id="tiles"></div>
+  </section>
+
+  <style>
+  .vhead{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:var(--sh);display:grid;gap:14px}
+  .who{display:flex;gap:14px;align-items:center}
+  .who .av{width:60px;height:60px;font-size:18px;background:var(--blue);color:#fff}
+  .who h2{font-size:clamp(20px,4vw,28px)}
+  .who p{margin:3px 0 0;color:var(--mute);font-size:14px}
+  .who a{font-weight:700;text-decoration:none}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .stat{background:var(--pale);border-radius:12px;padding:10px 6px;text-align:center}
+  .stat b{display:block;font:800 24px/1.1 "Inter Tight",sans-serif;color:var(--blue-d)}
+  .stat small{color:var(--mute);font-size:12px}
+  .next{border-radius:14px;background:var(--blue);color:#fff;padding:14px 16px;display:grid;gap:3px}
+  .next small{opacity:.85;font-size:13px}
+  .next b{font:700 clamp(17px,3.6vw,22px)/1.25 "Inter Tight",sans-serif}
+  .seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+  .seg button{border:0;background:none;min-height:36px;padding:0 16px;border-radius:9px;font-weight:600;cursor:pointer;color:var(--mute)}
+  .seg button[aria-pressed=true]{background:var(--pale);color:var(--blue-d)}
+  .acts{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .acts .sp{flex:1}
+  @media(max-width:700px){
+   .acts.bot{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px rgba(0,0,0,.08);flex-wrap:nowrap}
+   .acts.bot .btn{flex:1;padding:0 8px}.acts.bot .sp{display:none}
+  }
+  </style>
+  <section id="view" hidden>
+    <div id="vhead"></div>
+    <div class="acts" style="margin:16px 0 12px"><div class="seg" role="group" aria-label="Layout"><button type="button" data-mode="cards">Cards</button><button type="button" data-mode="sheet">Sheet</button></div></div>
+    <div id="cards"></div>
+    <div id="sheet"></div>
+    <div class="acts bot" style="margin-top:16px">
+      <button class="btn" id="backBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>Back</button><span class="sp"></span>
+      <button class="btn" id="printBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/></svg>Print</button>
+      <button class="btn pri" id="pdfBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>PDF</button>
+    </div>
   </section>
 </main>
 
 <style>
-.paper{background:#fff;color:#141414;border-radius:6px;box-shadow:0 2px 18px rgba(0,30,60,.14);padding:clamp(12px,3vw,28px);max-width:820px;margin:auto}
-.paper .b1{background:#2e75b6;color:#fff;text-align:center;padding:9px;font-size:clamp(13px,2.2vw,18px);letter-spacing:.02em}
-.paper .b2{text-align:center;font-weight:700;padding:7px;font-size:clamp(13px,2vw,15px)}
-.paper .b3{background:#6fa8dc;color:#fff;text-align:center;padding:8px;font-size:clamp(13px,2vw,17px)}
-.info{display:grid;grid-template-columns:1fr 1.6fr 1fr 1fr;border:1px solid #333;border-top:0;font-weight:700;align-items:stretch}
-.info>div{padding:8px;display:flex;align-items:center;justify-content:flex-end;flex-direction:column;text-align:center}
-.info .v{background:#eaf2fa;justify-content:center;font-size:18px}
-.info .k{align-items:flex-end;justify-content:center}
-.info small{font-weight:500;color:#555;font-size:12px}
-table.t{width:100%;border-collapse:collapse;font-size:14px}
-.t th{background:#2e75b6;color:#fff;padding:9px 6px;border:1px solid #333}
-.t td{border:1px solid #333;padding:7px 6px;text-align:center;font-weight:600;vertical-align:middle}
-.t td.l{text-align:left;white-space:nowrap}
-.t tr.past td{color:#8a8a8a}
-.t .ci{color:#c00000;font-weight:700}
-.ppl{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px}
-.ini{background:none;border:0;padding:2px 4px;border-radius:6px;cursor:pointer;color:inherit;font:inherit;display:inline-grid;justify-items:center;line-height:1.15}
-.ini:hover{background:#eaf2fa}
-.ini b{font-size:16px;color:#1f5f99}
-.ini small{font-weight:500;font-size:11px;color:#555}
-.ci .ini b{color:#c00000;font-size:15px}
-.note{font-size:13px;color:var(--mute);text-align:center;margin-top:8px}
-@media(max-width:640px){
- .info{grid-template-columns:1fr 1fr}
- .t thead{display:none}.t,.t tbody,.t tr,.t td{display:block;width:100%}
- .t tr{border:1px solid #333;border-top:0;padding:6px 8px}.t tr:first-child{border-top:1px solid #333}
- .t td{border:0;text-align:left;padding:3px 0 3px 7.2em;position:relative;white-space:normal!important}
- .t td::before{content:attr(data-l);position:absolute;left:0;width:6.8em;color:#2e75b6;font-weight:700;font-size:12px;top:5px}
- .ppl{justify-content:flex-start}
-}
+.list{display:grid;gap:10px}
+.day{font:700 13px Inter;color:var(--mute);margin:8px 2px 0;text-transform:uppercase;letter-spacing:.02em}
+.dc{display:grid;grid-template-columns:62px 1fr;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:var(--sh)}
+.dc.past{opacity:.55}
+.dc.nx{box-shadow:0 0 0 2px var(--blue) inset,var(--sh)}
+.dd{background:var(--pale);border-radius:12px;display:grid;place-content:center;text-align:center;line-height:1.1;padding:8px 0;align-self:start}
+.dd b{font:800 24px "Inter Tight",sans-serif;color:var(--blue-d)}
+.dd span{font-size:12px;font-weight:700;text-transform:uppercase}
+.dd small{font-size:11px;color:var(--mute)}
+.db{display:grid;gap:8px}
+.r1{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.time{font-weight:700;font-size:15px;white-space:nowrap}
+.tg{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;background:var(--pale);color:var(--blue-d);white-space:nowrap}
+.tg.ci{background:light-dark(#fde8e8,#3a1d22);color:var(--red)}
+.tg.now{background:var(--blue);color:#fff}
+.rm{font-size:14px;color:var(--mute)}
+.rm b{font:800 20px "Inter Tight",sans-serif;color:var(--ink);margin-left:4px}
+.ppl2{display:flex;flex-wrap:wrap;gap:6px}
+.pc{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:4px 10px 4px 4px;cursor:pointer;text-align:left;min-height:44px;color:var(--ink)}
+.pc .av{width:34px;height:34px;font-size:11px}
+.pc b{display:block;font-size:13px;line-height:1.2}
+.pc small{display:block;font-size:12px;color:var(--mute);line-height:1.2}
+.cit{font-style:normal;font-size:10px;font-weight:800;color:#fff;background:var(--red);border-radius:6px;padding:1px 5px;margin-left:4px;vertical-align:1px}
+.pc.c .av{background:light-dark(#fde8e8,#3a1d22);color:var(--red)}
+.lbl{font-size:12px;color:var(--mute);font-weight:600;margin-bottom:-3px}
 </style>
 
 <style>
-.dlg{position:fixed;inset:0;background:rgba(5,20,35,.45);display:grid;place-items:center;padding:16px;z-index:20}
-.dlg[hidden]{display:none}
-.box{background:var(--card);color:var(--ink);border-radius:16px;max-width:380px;width:100%;padding:22px;display:grid;gap:10px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
-.box .big{font:700 34px/1 "Inter Tight",sans-serif;color:var(--blue)}
-.box h3{font-size:20px}
-.box .sub{color:var(--mute);font-size:14px}
-.box a{color:var(--blue);font-weight:600;font-size:18px;text-decoration:none}
-.box .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.paper{background:#fff;color:#141414;border-radius:8px;box-shadow:var(--sh);padding:clamp(10px,3vw,28px);max-width:860px;margin:auto;overflow-x:auto}
+.paper .b1{background:#2e75b6;color:#fff;text-align:center;padding:9px;font-size:clamp(12px,2.2vw,18px)}
+.paper .b2{text-align:center;font-weight:700;padding:7px;font-size:clamp(12px,2vw,15px)}
+.paper .b3{background:#6fa8dc;color:#fff;text-align:center;padding:8px;font-size:clamp(12px,2vw,17px)}
+.info{display:grid;grid-template-columns:1fr 1.6fr 1fr 1fr;border:1px solid #333;border-top:0;font-weight:700;min-width:640px}
+.info>div{padding:8px;display:flex;flex-direction:column;justify-content:center;text-align:center}
+.info .v{background:#eaf2fa;font-size:18px}.info .k{text-align:right}
+.info small{font-weight:500;color:#555;font-size:12px}
+table.t{width:100%;min-width:640px;border-collapse:collapse;font-size:14px}
+.t th{background:#2e75b6;color:#fff;padding:9px 6px;border:1px solid #333}
+.t td{border:1px solid #333;padding:7px 6px;text-align:center;font-weight:600}
+.t td.l{text-align:left;white-space:nowrap}
+.t tr.past td{color:#8a8a8a}
+.t .ci{color:#c00000}
+.ppl{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px}
+.ini{background:none;border:0;padding:2px 4px;border-radius:6px;cursor:pointer;color:inherit;display:inline-grid;justify-items:center;line-height:1.15}
+.ini:hover{background:#eaf2fa}
+.ini b{font-size:16px;color:#1f5f99}.ci .ini b{color:#c00000;font-size:15px}
+.ini small{font-weight:500;font-size:11px;color:#555}
+.note{font-size:13px;color:var(--mute);text-align:center;margin:10px 0 0}
+</style>
+
+<style>
+.dlg{position:fixed;inset:0;background:rgba(5,20,35,.5);display:grid;place-items:end center;z-index:30}
+@media(min-width:600px){.dlg{place-items:center;padding:16px}}
+.box{background:var(--card);color:var(--ink);border-radius:20px 20px 0 0;width:100%;max-width:420px;padding:22px 22px calc(22px + env(safe-area-inset-bottom));display:grid;gap:10px;box-shadow:0 -10px 40px rgba(0,0,0,.3);animation:up .2s ease-out}
+@media(min-width:600px){.box{border-radius:20px}}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+.box .row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.box .call{display:flex;align-items:center;gap:10px;font:700 20px "Inter Tight",sans-serif;text-decoration:none;color:var(--blue-d);min-height:44px}
+.box .call span{font:600 12px Inter;background:var(--pale);border-radius:999px;padding:3px 10px}
 </style>
 <div class="dlg" id="dlg" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="dlgName">
-  <div class="big" id="dlgIni"></div><h3 id="dlgName"></h3><div class="sub" id="dlgDes"></div>
-  <div id="dlgPh"></div><div class="sub" id="dlgMail"></div>
+  <div class="who"><div class="av" id="dlgIni"></div><div><h3 id="dlgName"></h3><p id="dlgDes"></p></div></div>
+  <div id="dlgPh"></div><div class="rm" id="dlgMail"></div>
   <div class="row"><button class="btn pri" id="dlgView" type="button">View duties</button><button class="btn" id="dlgClose" type="button">Close</button></div>
 </div></div>
 

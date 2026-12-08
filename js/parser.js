@@ -394,9 +394,22 @@
     });
     return Object.values(groups);
   }
+  function dateDuties(schedule, date) {
+    const groups = {};
+    schedule.duties.filter((d) => d.date === date).forEach((d) => {
+      const k = slotKey(d);
+      (groups[k] = groups[k] || { ...d, facs: [], ciList: [] });
+      groups[k].facs.push(d.fac); if (d.ci) groups[k].ciList.push(d.fac);
+    });
+    return Object.values(groups);
+  }
+  function allDates(schedule) {
+    const m = {}; schedule.duties.forEach((d) => { (m[d.date] = m[d.date] || { date: d.date, dateLabel: d.dateLabel, day: d.day, n: 0, rooms: new Set() }).n++; m[d.date].rooms.add(d.slot + d.room); });
+    return Object.values(m).map((x) => ({ date: x.date, dateLabel: x.dateLabel, day: x.day, n: x.n, slots: x.rooms.size }));
+  }
   function allFaculty(schedule) { return [...new Set(schedule.duties.map((d) => d.fac))].sort(); }
   function allRooms(schedule) { return [...new Set(schedule.duties.map((d) => d.room))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })); }
 
-  const api = { parseDate, parseRange, parseCell, parseOthers, gridToSchedule, pdfItemsToSchedule, parseFacultyGrid, pdfItemsToFaculty, parseFacultyLines, facultyDuties, roomDuties, allFaculty, allRooms };
+  const api = { parseDate, parseRange, parseCell, parseOthers, gridToSchedule, pdfItemsToSchedule, parseFacultyGrid, pdfItemsToFaculty, parseFacultyLines, facultyDuties, roomDuties, dateDuties, allDates, allFaculty, allRooms };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Parser = api;
 })(typeof window !== 'undefined' ? window : globalThis);

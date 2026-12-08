@@ -146,7 +146,19 @@
       footer: cfg.footer,
     };
   }
+  const DATE_COLS = [
+    { h: 'Shift & Time', w: 46 }, { h: 'Room', w: 18 }, { h: 'Invigilators', w: 100, kind: 'people' }, { h: 'CI', w: 22, kind: 'ci' },
+  ];
+  function dateOpts(cfg, label, slots, fac) {
+    return {
+      uni: cfg.uni, dept: cfg.dept, title: cfg.title, fac,
+      info: [['Date', label, ''], ['Rooms in use', slots.length]],
+      cols: DATE_COLS,
+      rows: slots.map((d) => [d.shiftDisplay, d.room, d.facs, d.ciList]),
+      footer: cfg.footer,
+    };
+  }
   function newDoc() { return new root.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' }); }
 
-  root.PdfGen = { drawSheet, facultyOpts, roomOpts, newDoc };
+  root.PdfGen = { drawSheet, facultyOpts, roomOpts, dateOpts, newDoc };
 })(typeof window !== 'undefined' ? window : globalThis);
