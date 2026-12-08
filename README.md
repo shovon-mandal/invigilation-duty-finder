@@ -35,13 +35,12 @@ Everything runs in the browser. Visitors only search and download; the upload bo
 ```json
 { "university": "Northern University of Business and Technology Khulna",
   "duty": "data/Fall26-MidTerm_Invigilator_List.xlsx",
-  "faculty": null }
+  "faculty": "data/Fall_2026_Faculty_List.pdf" }
 ```
 
 For a new exam, put the new file in `data/` and change `duty`.
 Note: if the duty file itself contains the faculty list (like the published PDF with a faculty page), putting it in `data/` makes those phone numbers public too.
-`faculty` is `null` on purpose: on a public repo, a faculty list file would make every phone number public.
-Set it (e.g. `"data/faculty.pdf"`) only if that is acceptable.
+`faculty` can be `null` if the duty file already contains the faculty list.
 
 ## Run locally
 ```
