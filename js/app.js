@@ -130,13 +130,14 @@
       ${nx ? `<div class="next"><small>Next duty${rel(nx.date) ? ' · ' + rel(nx.date) : ''}</small><b>${esc(nx.dateLabel)} ${esc(nx.day)} · ${esc(nx.shiftDisplay)}</b><small>Room ${esc(nx.room)} · ${esc(nx.type)}${nx.with.length ? ' · with ' + esc(nx.with.join(', ')) : ''}${!nx.ci && nx.ciInfo.length ? ' · CI ' + esc(nx.ciInfo.map((c) => c.fac + (fname(c.fac) ? ' (' + fname(c.fac) + ')' : '') + ' in ' + c.room).join(', ')) : ''}</small>${!nx.ci && nx.ciInfo.length && phone(nx.ciInfo[0].fac) ? `<a class="nxcall" href="tel:${esc(phone(nx.ciInfo[0].fac))}">Call CI · ${esc(phone(nx.ciInfo[0].fac))}</a>` : ''}</div>` : (ds.length ? '<div class="next"><b>All duties are done</b></div>' : '')}</div>`;
     $('cards').innerHTML = ds.length ? `<div class="list">${ds.map((d) => `<article class="dc${d.date < t ? ' past' : ''}${d === nx ? ' nx' : ''}">${dateBox(d)}<div class="db">
         <div class="r1"><span class="time">${esc(d.shiftDisplay)}</span>${d === nx ? '<span class="tg now">Next</span>' : ''}${rel(d.date) && d !== nx ? `<span class="tg now">${rel(d.date)}</span>` : ''}${d.ci ? '<span class="tg ci">Chief Invigilator</span>' : ''}</div>
+        ${d.clash.length ? `<div class="warn">⚠ Time clash: also ${esc(d.clash.join(', '))} — please check with the exam office</div>` : ''}
         <div class="rm">Room<b>${esc(d.room)}</b></div>
         ${d.with.length ? `<div class="lbl">Duty with</div><div class="ppl2">${d.with.map((i) => pchip(i, d.ciList.includes(i))).join('')}</div>` : '<div class="rm">Alone in this room</div>'}
         ${d.ci || d.ciInfo.every((c) => c.room === d.room) ? '' : d.ciInfo.length ? `<div class="lbl">Chief invigilator of this shift</div>${d.ciInfo.map((c) => ciRow(c, d.room)).join('')}` : ''}
       </div></article>`).join('')}</div>` : '<div class="msg">No duty found for this initial.</div>';
     $('sheet').innerHTML = paperHead(c, 'Faculty Code', iniBtn(ini, false), f ? [f.name, f.phones[0]].filter(Boolean).join(' · ') : '', 'Total Duties', ds.length) +
       `<table class="t"><thead><tr><th>Date &amp; Day</th><th>Shift &amp; Time</th><th>Room</th><th>Duty Type</th><th>Duty With</th><th>CI</th></tr></thead><tbody>` +
-      (ds.length ? ds.map((d) => `<tr class="${d.date < t ? 'past' : ''}"><td class="l">${esc(d.dateLabel)} ${esc(d.day)}</td><td style="white-space:nowrap">${esc(d.shiftDisplay)}</td><td>${esc(d.room)}</td><td>${esc(d.type)}</td><td>${ppl(d.with, true)}</td><td class="ci">${ppl(d.ciList, true)}</td></tr>`).join('')
+      (ds.length ? ds.map((d) => `<tr class="${d.date < t ? 'past' : ''}"><td class="l">${esc(d.dateLabel)} ${esc(d.day)}</td><td style="white-space:nowrap">${esc(d.shiftDisplay)}</td><td>${esc(d.room)}${d.clash.length ? '<br><small style="color:#c00000">⚠ clash</small>' : ''}</td><td>${esc(d.type)}</td><td>${ppl(d.with, true)}</td><td class="ci">${ppl(d.ciList, true)}</td></tr>`).join('')
         : '<tr><td colspan="6">No duty found.</td></tr>') + '</tbody></table></div><p class="note">Tap an initial for name and phone. Past duties are greyed out.</p>';
     open('fac-' + ini);
   }

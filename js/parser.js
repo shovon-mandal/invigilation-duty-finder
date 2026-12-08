@@ -97,6 +97,7 @@
       shift: code ? code.toUpperCase() : '',
       time: r ? r.text : '',
       start: r ? r.start : 9999,
+      end: r ? r.end : 9999,
       display: code ? (r ? `${code.toUpperCase()} | ${r.text}` : code.toUpperCase()) : (r ? r.text.replace('–', ' - ') : clean(label)),
     };
   }
@@ -171,7 +172,7 @@
 
   function makeDuty(p, label, room, fac, ci, legend) {
     const s = shiftInfo(label, legend);
-    return { date: dateKey(p), dateLabel: dateLabel(p), day: dayName(p), slot: clean(label), shift: s.shift, time: s.time, start: s.start, shiftDisplay: s.display, room: String(room), fac, ci: !!ci };
+    return { date: dateKey(p), dateLabel: dateLabel(p), day: dayName(p), slot: clean(label), shift: s.shift, time: s.time, start: s.start, end: s.end, shiftDisplay: s.display, room: String(room), fac, ci: !!ci };
   }
 
   function finish(duties, meta) {
@@ -393,7 +394,8 @@
     schedule.duties.forEach((d) => { (bySlot[slotKey(d)] = bySlot[slotKey(d)] || []).push(d); });
     return schedule.duties.filter((d) => d.fac === ini).map((d) => {
       const ci = ciFor(cis, d);
-      return { ...d, type: d.ci ? 'Chief Invigilator' : 'Invigilator', with: bySlot[slotKey(d)].filter((m) => m.fac !== ini).map((m) => m.fac), ciList: ci.map((c) => c.fac), ciInfo: ci };
+      const clash = schedule.duties.filter((o) => o !== d && o.fac === ini && o.date === d.date && o.start < (d.end || 9999) && d.start < (o.end || 9999) && d.start < 9999);
+      return { ...d, clash: clash.map((o) => `${o.shiftDisplay} in Room ${o.room}`), type: d.ci ? 'Chief Invigilator' : 'Invigilator', with: bySlot[slotKey(d)].filter((m) => m.fac !== ini).map((m) => m.fac), ciList: ci.map((c) => c.fac), ciInfo: ci };
     });
   }
   function groupSlots(schedule, filter) {
