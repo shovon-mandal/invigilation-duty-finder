@@ -293,6 +293,13 @@
     else PdfGen.drawSheet(doc, PdfGen.dateOpts(c, cur.label, Parser.dateDuties(S.sched, cur.key), S.fac));
     return doc;
   }
+  // inside the Android app, PDFs go through the native bridge (WebView cannot download blob: URLs)
+  function savePdf(doc, name, openAfter) {
+    if (window.AndroidBridge && AndroidBridge.savePdf) {
+      AndroidBridge.savePdf(doc.output('datauristring').split(',')[1], name, !!openAfter); return true;
+    }
+    doc.save(name); return true;
+  }
   const fileTag = () => (cfg().title.match(/(spring|summer|fall)\s*\d{4}/i) || ['Exam'])[0].replace(/\s+/g, '');
   const pdfName = (cur) => `${cur.kind === 'fac' ? cur.key : cur.kind === 'room' ? 'Room-' + cur.key : cur.kind === 'ci' ? 'Chief-Invigilators' : 'Date-' + cur.label.split(' ')[0]}_Invigilation_${fileTag()}.pdf`;
 
@@ -314,12 +321,15 @@
   $('dlgView').addEventListener('click', () => { closeDlg(); go('fac-' + $('dlgView').dataset.ini); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDlg(); });
   $('backBtn').addEventListener('click', () => showHome());
-  $('pdfBtn').addEventListener('click', () => { if (S.cur) buildPdf(S.cur).save(pdfName(S.cur)); });
+  $('pdfBtn').addEventListener('click', () => { if (S.cur) savePdf(buildPdf(S.cur), pdfName(S.cur), false); });
   $('printBtn').addEventListener('click', () => {
-    if (!S.cur) return; const doc = buildPdf(S.cur); doc.autoPrint();
+    if (!S.cur) return; const doc = buildPdf(S.cur);
+    if (window.AndroidBridge && AndroidBridge.printPdf) { AndroidBridge.printPdf(doc.output('datauristring').split(',')[1], pdfName(S.cur)); return; }
+    doc.autoPrint();
     const w = window.open(doc.output('bloburl'), '_blank'); if (!w) doc.save(pdfName(S.cur));
   });
-  $('allPdfBtn').addEventListener('click', () => { if (S.sched) buildPdf(null).save(`All_Faculty_Invigilation_${fileTag()}.pdf`); });
+  $('allPdfBtn').addEventListener('click', () => { if (S.sched) savePdf(buildPdf(null), `All_Faculty_Invigilation_${fileTag()}.pdf`, false); });
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   $('clearBtn').addEventListener('click', async () => {
     ['sched', 'dutySrc', 'fac', 'facSrc'].forEach(store.del);
     Object.assign(S, { sched: null, fac: {}, dutySrc: '', facSrc: '', facBuiltIn: false, cur: null });

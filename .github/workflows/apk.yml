@@ -1,0 +1,54 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      # Signing key: from the repository secrets ANDROID_KEYSTORE_B64 + ANDROID_KEYSTORE_PASS if set,
+      # otherwise a one-off key is made for this build (then a new APK needs uninstall + reinstall).
+      - name: Prepare signing key
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "KEYSTORE_PASS=$KS_PASS" >> "$GITHUB_ENV"
+          else
+            P=$(openssl rand -hex 16)
+            keytool -genkeypair -keystore "$RUNNER_TEMP/release.keystore" -storepass "$P" -keypass "$P" -alias duty \
+              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=NUBTK Duty Finder, O=NUBTK, C=BD"
+            echo "::add-mask::$P"
+            echo "KEYSTORE_PASS=$P" >> "$GITHUB_ENV"
+          fi
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+      - name: Build release APK
+        env: { VERSION_CODE: '${{ github.run_number }}' }
+        run: gradle -p android :app:assembleRelease --no-daemon
+      - name: Rename
+        run: cp android/app/build/outputs/apk/release/app-release.apk NUBTK-Duty-Finder.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: NUBTK-Duty-Finder, path: NUBTK-Duty-Finder.apk }
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-v1.${{ github.run_number }}
+          name: Duty Finder app v1.${{ github.run_number }}
+          body: Android app for the Invigilation Duty Finder. Download NUBTK-Duty-Finder.apk below and open it on your phone.
+          files: NUBTK-Duty-Finder.apk
+          make_latest: true

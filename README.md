@@ -13,6 +13,8 @@
 | 📁 Published data files | https://github.com/shovon-mandal/invigilation-duty-finder/tree/main/data |
 | ✏️ Change the default duty file | https://github.com/shovon-mandal/invigilation-duty-finder/edit/main/data/config.json |
 | ⬆️ Upload a new file to `data/` | https://github.com/shovon-mandal/invigilation-duty-finder/upload/main/data |
+| 📱 Android app (APK) | https://github.com/shovon-mandal/invigilation-duty-finder/releases/latest/download/NUBTK-Duty-Finder.apk |
+| 🔧 APK builds | https://github.com/shovon-mandal/invigilation-duty-finder/actions |
 | ⚙️ GitHub Pages settings | https://github.com/shovon-mandal/invigilation-duty-finder/settings/pages |
 
 Any faculty page can be shared as `…/#fac-INITIAL`, any room as `…/#room-NUMBER`, any date as `…/#date-YYYY-MM-DD`.
@@ -58,3 +60,12 @@ python3 -m http.server 8000   # then open http://localhost:8000
 - `js/parser.js` — reads duty / faculty lists (Excel grid or PDF text positions)
 - `js/pdfgen.js` — one-page A4 PDF with jsPDF
 - `js/app.js` — UI, search, uploads
+
+## Android app
+- **APK:** built by GitHub Actions (`.github/workflows/apk.yml`) whenever `android/` changes (or run it by hand from the Actions tab), and attached to the latest Release.
+  The app is a thin WebView around the website, so website updates reach the app without a new APK.
+  PDFs are saved to Downloads, Print uses Android printing, Call buttons open the dialer.
+- **Without APK:** open the website in Chrome → ⋮ → *Install app* / *Add to Home screen*. It works offline after the first visit.
+- **Signing:** no key is stored in the repo. For APK updates that install over the old app, add two repository secrets
+  (Settings → Secrets and variables → Actions): `ANDROID_KEYSTORE_B64` (base64 of a .jks/.keystore file) and `ANDROID_KEYSTORE_PASS`.
+  Without them each build uses a one-off key, so a newer APK needs the old app uninstalled first.
