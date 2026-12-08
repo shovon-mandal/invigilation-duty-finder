@@ -79,10 +79,23 @@
 
   function cell(doc, c, v, x, y, w, h, f, fac) {
     const cx = x + w / 2, cy = y + h / 2;
-    if (c.kind === 'people' || c.kind === 'ci') {
+    if (c.kind === 'people' || c.kind === 'ci' || c.kind === 'inline') {
       const list = (v || []).filter(Boolean);
       if (!list.length) return;
-      if (c.kind === 'ci') {
+      if (c.kind === 'inline') {   // one line per person: INITIAL  Name · phone
+        const lh = h / list.length;
+        list.forEach((ini, i) => {
+          const info = fac[ini]; const ly = y + lh * i + lh / 2;
+          const big = Math.min(10.5, lh * 2.2) * Math.max(f, 0.7);
+          doc.setFont('helvetica', 'bold'); doc.setTextColor(...RED); doc.setFontSize(big);
+          doc.text(ini, x + 2, ly, { baseline: 'middle' });
+          const iw = doc.getTextWidth(ini) + 3;
+          const rest = info ? [info.name, info.phones && info.phones[0]].filter(Boolean).join('  ·  ') : '';
+          if (rest) { doc.setFont('helvetica', 'normal'); doc.setTextColor(...INK); fitText(doc, rest, w - iw - 4, big * 0.82, 5); doc.text(rest, x + 2 + iw, ly, { baseline: 'middle' }); }
+        });
+        return;
+      }
+      if (c.kind === 'ci' && h < 8) {   // very tight rows: initials only
         doc.setFont('helvetica', 'bold'); doc.setTextColor(...RED);
         const t = list.join(', '); fitText(doc, t, w - 3, 10.5 * Math.max(f, 0.8));
         doc.text(t, cx, cy, { align: 'center', baseline: 'middle' }); return;
@@ -91,7 +104,7 @@
       const bw = w / per, bh = h / lines;
       list.forEach((ini, i) => {
         const bx = x + (i % per) * bw, by = y + Math.floor(i / per) * bh;
-        person(doc, ini, fac[ini], bx, by, bw, bh, f / Math.sqrt(lines));
+        person(doc, ini, fac[ini], bx, by, bw, bh, f / Math.sqrt(lines), c.kind === 'ci');
       });
       return;
     }
@@ -102,7 +115,7 @@
     else doc.text(t, cx, cy, { align: 'center', baseline: 'middle' });
   }
 
-  function person(doc, ini, info, x, y, w, h, f) {
+  function person(doc, ini, info, x, y, w, h, f, red) {
     const big = 11 * Math.max(f, 0.6), small = 6.2 * Math.max(f, 0.7);
     const cx = x + w / 2;
     const name = info && info.name ? info.name : '';
@@ -112,7 +125,7 @@
     const lh = small * 0.3528 * 1.15, bigH = big * 0.3528;
     const total = bigH + (nameLines.length + (phone ? 1 : 0)) * lh + (nameLines.length ? 0.6 : 0);
     let ty = y + (h - total) / 2;
-    doc.setFont('helvetica', 'bold'); doc.setTextColor(...INK); doc.setFontSize(big);
+    doc.setFont('helvetica', 'bold'); doc.setTextColor(...(red ? RED : INK)); doc.setFontSize(big);
     doc.text(ini, cx, ty + bigH * 0.82, { align: 'center' }); ty += bigH + 0.6;
     doc.setFont('helvetica', 'normal'); doc.setTextColor(...GREY); doc.setFontSize(small);
     nameLines.forEach((l) => { doc.text(l, cx, ty + lh * 0.8, { align: 'center' }); ty += lh; });
@@ -120,11 +133,11 @@
   }
 
   const FAC_COLS = [
-    { h: 'Date & Day', w: 34, align: 'left' }, { h: 'Shift & Time', w: 41 }, { h: 'Room', w: 14 },
-    { h: 'Duty Type', w: 27 }, { h: 'Duty With', w: 50, kind: 'people' }, { h: 'CI', w: 20, kind: 'ci' },
+    { h: 'Date & Day', w: 31, align: 'left' }, { h: 'Shift & Time', w: 37 }, { h: 'Room', w: 13 },
+    { h: 'Duty Type', w: 24 }, { h: 'Duty With', w: 52, kind: 'people' }, { h: 'CI', w: 29, kind: 'ci' },
   ];
   const ROOM_COLS = [
-    { h: 'Date & Day', w: 36, align: 'left' }, { h: 'Shift & Time', w: 44 }, { h: 'Invigilators', w: 84, kind: 'people' }, { h: 'CI', w: 22, kind: 'ci' },
+    { h: 'Date & Day', w: 34, align: 'left' }, { h: 'Shift & Time', w: 40 }, { h: 'Invigilators', w: 84, kind: 'people' }, { h: 'CI', w: 28, kind: 'ci' },
   ];
 
   function facultyOpts(cfg, ini, duties, fac) {
@@ -147,7 +160,7 @@
     };
   }
   const DATE_COLS = [
-    { h: 'Shift & Time', w: 46 }, { h: 'Room', w: 18 }, { h: 'Invigilators', w: 100, kind: 'people' }, { h: 'CI', w: 22, kind: 'ci' },
+    { h: 'Shift & Time', w: 44 }, { h: 'Room', w: 16 }, { h: 'Invigilators', w: 98, kind: 'people' }, { h: 'CI', w: 28, kind: 'ci' },
   ];
   function dateOpts(cfg, label, slots, fac) {
     return {
@@ -158,7 +171,19 @@
       footer: cfg.footer,
     };
   }
+  const CI_COLS = [
+    { h: 'Date & Day', w: 38, align: 'left' }, { h: 'Shift & Time', w: 44 }, { h: 'CI Room', w: 18 }, { h: 'Chief Invigilator', w: 86, kind: 'inline' },
+  ];
+  function ciOpts(cfg, rows, fac) {
+    return {
+      uni: cfg.uni, dept: cfg.dept, title: cfg.title, fac,
+      info: [['List', 'Chief Invigilators', ''], ['Total Shifts', new Set(rows.map((d) => d.date + d.slot)).size]],
+      cols: CI_COLS,
+      rows: rows.map((d) => [`${d.dateLabel} ${d.day}`, d.shiftDisplay, d.room, [d.fac]]),
+      footer: cfg.footer,
+    };
+  }
   function newDoc() { return new root.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' }); }
 
-  root.PdfGen = { drawSheet, facultyOpts, roomOpts, dateOpts, newDoc };
+  root.PdfGen = { drawSheet, facultyOpts, roomOpts, dateOpts, ciOpts, newDoc };
 })(typeof window !== 'undefined' ? window : globalThis);

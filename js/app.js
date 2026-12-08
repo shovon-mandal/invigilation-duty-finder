@@ -108,6 +108,8 @@
   /* person chip (cards) and initial button (sheet) */
   const avs = (i) => (i.length >= 4 ? ' style="font-size:9.5px"' : '');
   const pchip = (i, ci) => `<button class="pc${ci ? ' c' : ''}" type="button" data-ini="${esc(i)}"><span class="av"${avs(i)}>${esc(i)}</span><span><b>${esc(fname(i) || i)}${ci ? ' <em class="cit">CI</em>' : ''}</b>${phone(i) ? `<small>${esc(phone(i))}</small>` : ''}</span></button>`;
+  const callA = (i) => (phone(i) ? `<a class="callb" href="tel:${esc(phone(i))}" aria-label="Call ${esc(fname(i) || i)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Call</a>` : '');
+  const ciRow = (c, roomOf) => `<div class="cirow">${pchip(c.fac, true)}${c.room !== roomOf ? `<span class="rm">in Room <b style="font-size:16px">${esc(c.room)}</b></span>` : ''}${callA(c.fac)}</div>`;
   const iniBtn = (i, detail) => `<button class="ini" type="button" data-ini="${esc(i)}"><b>${esc(i)}</b>${detail && S.fac[i] ? `<small>${esc(fname(i))}</small><small>${esc(phone(i))}</small>` : ''}</button>`;
   const ppl = (list, detail) => `<div class="ppl">${list.map((i) => iniBtn(i, detail)).join('')}</div>`;
   const dateBox = (d) => { const p = dparts(d); return `<div class="dd"><b>${esc(p.d)}</b><span>${esc(p.m)}</span><small>${esc(p.day)}</small></div>`; };
@@ -125,15 +127,16 @@
     S.cur = { kind: 'fac', key: ini };
     $('vhead').innerHTML = `<div class="vhead"><div class="who"><div class="av"${ini.length >= 4 ? ' style="font-size:15px"' : ''}>${esc(ini)}</div><div><h2>${esc(f ? f.name : ini)}</h2><p>${f ? esc([f.designation, f.subject].filter(Boolean).join(' · ')) : 'Faculty code ' + esc(ini)}${f && f.phones[0] ? ` · <a href="tel:${esc(f.phones[0])}">${esc(f.phones[0])}</a>` : ''}</p></div></div>
       ${stats([[ds.length, 'Total duties'], [left.length, 'Remaining'], [ds.filter((d) => d.ci).length, 'As CI']])}
-      ${nx ? `<div class="next"><small>Next duty${rel(nx.date) ? ' · ' + rel(nx.date) : ''}</small><b>${esc(nx.dateLabel)} ${esc(nx.day)} · ${esc(nx.shiftDisplay)}</b><small>Room ${esc(nx.room)} · ${esc(nx.type)}${nx.with.length ? ' · with ' + esc(nx.with.join(', ')) : ''}</small></div>` : (ds.length ? '<div class="next"><b>All duties are done</b></div>' : '')}</div>`;
+      ${nx ? `<div class="next"><small>Next duty${rel(nx.date) ? ' · ' + rel(nx.date) : ''}</small><b>${esc(nx.dateLabel)} ${esc(nx.day)} · ${esc(nx.shiftDisplay)}</b><small>Room ${esc(nx.room)} · ${esc(nx.type)}${nx.with.length ? ' · with ' + esc(nx.with.join(', ')) : ''}${!nx.ci && nx.ciInfo.length ? ' · CI ' + esc(nx.ciInfo.map((c) => c.fac + (fname(c.fac) ? ' (' + fname(c.fac) + ')' : '') + ' in ' + c.room).join(', ')) : ''}</small>${!nx.ci && nx.ciInfo.length && phone(nx.ciInfo[0].fac) ? `<a class="nxcall" href="tel:${esc(phone(nx.ciInfo[0].fac))}">Call CI · ${esc(phone(nx.ciInfo[0].fac))}</a>` : ''}</div>` : (ds.length ? '<div class="next"><b>All duties are done</b></div>' : '')}</div>`;
     $('cards').innerHTML = ds.length ? `<div class="list">${ds.map((d) => `<article class="dc${d.date < t ? ' past' : ''}${d === nx ? ' nx' : ''}">${dateBox(d)}<div class="db">
         <div class="r1"><span class="time">${esc(d.shiftDisplay)}</span>${d === nx ? '<span class="tg now">Next</span>' : ''}${rel(d.date) && d !== nx ? `<span class="tg now">${rel(d.date)}</span>` : ''}${d.ci ? '<span class="tg ci">Chief Invigilator</span>' : ''}</div>
         <div class="rm">Room<b>${esc(d.room)}</b></div>
         ${d.with.length ? `<div class="lbl">Duty with</div><div class="ppl2">${d.with.map((i) => pchip(i, d.ciList.includes(i))).join('')}</div>` : '<div class="rm">Alone in this room</div>'}
+        ${d.ci || d.ciInfo.every((c) => c.room === d.room) ? '' : d.ciInfo.length ? `<div class="lbl">Chief invigilator of this shift</div>${d.ciInfo.map((c) => ciRow(c, d.room)).join('')}` : ''}
       </div></article>`).join('')}</div>` : '<div class="msg">No duty found for this initial.</div>';
     $('sheet').innerHTML = paperHead(c, 'Faculty Code', iniBtn(ini, false), f ? [f.name, f.phones[0]].filter(Boolean).join(' · ') : '', 'Total Duties', ds.length) +
       `<table class="t"><thead><tr><th>Date &amp; Day</th><th>Shift &amp; Time</th><th>Room</th><th>Duty Type</th><th>Duty With</th><th>CI</th></tr></thead><tbody>` +
-      (ds.length ? ds.map((d) => `<tr class="${d.date < t ? 'past' : ''}"><td class="l">${esc(d.dateLabel)} ${esc(d.day)}</td><td style="white-space:nowrap">${esc(d.shiftDisplay)}</td><td>${esc(d.room)}</td><td>${esc(d.type)}</td><td>${ppl(d.with, true)}</td><td class="ci">${ppl(d.ciList, false)}</td></tr>`).join('')
+      (ds.length ? ds.map((d) => `<tr class="${d.date < t ? 'past' : ''}"><td class="l">${esc(d.dateLabel)} ${esc(d.day)}</td><td style="white-space:nowrap">${esc(d.shiftDisplay)}</td><td>${esc(d.room)}</td><td>${esc(d.type)}</td><td>${ppl(d.with, true)}</td><td class="ci">${ppl(d.ciList, true)}</td></tr>`).join('')
         : '<tr><td colspan="6">No duty found.</td></tr>') + '</tbody></table></div><p class="note">Tap an initial for name and phone. Past duties are greyed out.</p>';
     open('fac-' + ini);
   }
@@ -145,6 +148,7 @@
       return `${head}<article class="dc${d.date < t ? ' past' : ''}">${showDate ? dateBox(d) : `<div class="dd"><b style="font-size:20px">${esc(d.room)}</b><span>Room</span></div>`}<div class="db">
         ${showDate ? `<div class="r1"><span class="time">${esc(d.shiftDisplay)}</span>${rel(d.date) ? `<span class="tg now">${rel(d.date)}</span>` : ''}</div>` : ''}
         <div class="ppl2">${d.facs.map((i) => pchip(i, d.ciList.includes(i))).join('')}</div>
+        ${showDate && d.ciInfo.length && !d.ciInfo.some((c) => c.room === d.room) ? `<div class="lbl">Chief invigilator of this shift</div>${d.ciInfo.map((c) => ciRow(c, d.room)).join('')}` : ''}
       </div></article>`;
     }).join('')}</div>`;
   }
@@ -157,7 +161,7 @@
     $('cards').innerHTML = slotCards(ds, true);
     $('sheet').innerHTML = paperHead(c, 'Room', esc(room), '', 'Total Slots', ds.length) +
       `<table class="t"><thead><tr><th>Date &amp; Day</th><th>Shift &amp; Time</th><th>Invigilators</th><th>CI</th></tr></thead><tbody>` +
-      ds.map((d) => `<tr class="${d.date < t ? 'past' : ''}"><td class="l">${esc(d.dateLabel)} ${esc(d.day)}</td><td style="white-space:nowrap">${esc(d.shiftDisplay)}</td><td>${ppl(d.facs, true)}</td><td class="ci">${ppl(d.ciList, false)}</td></tr>`).join('') +
+      ds.map((d) => `<tr class="${d.date < t ? 'past' : ''}"><td class="l">${esc(d.dateLabel)} ${esc(d.day)}</td><td style="white-space:nowrap">${esc(d.shiftDisplay)}</td><td>${ppl(d.facs, true)}</td><td class="ci">${ppl(d.ciList, true)}</td></tr>`).join('') +
       '</tbody></table></div><p class="note">Tap an initial for name and phone.</p>';
     open('room-' + room.replace(/[^A-Za-z0-9-]/g, ''));
   }
@@ -167,15 +171,37 @@
     const d0 = ds[0];
     S.cur = { kind: 'date', key: date, label: `${d0.dateLabel} ${d0.day}` };
     $('vhead').innerHTML = `<div class="vhead"><div class="who">${dateBox(d0).replace('class="dd"', 'class="dd" style="width:62px"')}<div><h2>${esc(d0.day)}, ${esc(d0.dateLabel)}</h2><p>${rel(date) ? esc(rel(date)) + ' · ' : ''}${esc(c.title)}</p></div></div>
-      ${stats([[new Set(ds.map((d) => d.slot)).size, 'Shifts'], [ds.length, 'Rooms in use'], [ds.reduce((n, d) => n + d.facs.length, 0), 'Duties']])}</div>`;
+      ${stats([[new Set(ds.map((d) => d.slot)).size, 'Shifts'], [ds.length, 'Rooms in use'], [ds.reduce((n, d) => n + d.facs.length, 0), 'Duties']])}
+      ${dayCIs(date)}</div>`;
     $('cards').innerHTML = slotCards(ds, false);
     $('sheet').innerHTML = paperHead(c, 'Date', esc(`${d0.dateLabel} ${d0.day}`), '', 'Rooms in use', ds.length) +
       `<table class="t"><thead><tr><th>Shift &amp; Time</th><th>Room</th><th>Invigilators</th><th>CI</th></tr></thead><tbody>` +
-      ds.map((d) => `<tr><td style="white-space:nowrap">${esc(d.shiftDisplay)}</td><td>${esc(d.room)}</td><td>${ppl(d.facs, true)}</td><td class="ci">${ppl(d.ciList, false)}</td></tr>`).join('') +
+      ds.map((d) => `<tr><td style="white-space:nowrap">${esc(d.shiftDisplay)}</td><td>${esc(d.room)}</td><td>${ppl(d.facs, true)}</td><td class="ci">${ppl(d.ciList, true)}</td></tr>`).join('') +
       '</tbody></table></div><p class="note">Tap an initial for name and phone.</p>';
     open('date-' + date);
   }
 
+  function dayCIs(date) {
+    const rows = Parser.ciRoster(S.sched).filter((d) => d.date === date);
+    if (!rows.length) return '';
+    return `<div class="cibox"><div class="lbl">Chief invigilators</div>${rows.map((d) => `<div class="cish"><span class="time">${esc(d.shiftDisplay)}</span>${ciRow({ fac: d.fac, room: d.room }, null)}</div>`).join('')}</div>`;
+  }
+  function showCI() {
+    const c = cfg(); const rows = Parser.ciRoster(S.sched); const t = todayKey();
+    S.cur = { kind: 'ci', key: 'ci' };
+    const up = rows.filter((d) => d.date >= t); const nx = up[0];
+    $('vhead').innerHTML = `<div class="vhead"><div class="who"><div class="av" style="background:var(--red)">CI</div><div><h2>Chief Invigilators</h2><p>Who is in charge of each shift, and how to reach them</p></div></div>
+      ${stats([[new Set(rows.map((d) => d.date + d.slot)).size, 'Shifts'], [new Set(rows.map((d) => d.fac)).size, 'People'], [up.length, 'Remaining']])}
+      ${nx ? `<div class="next"><small>${rel(nx.date) || 'Next'} · ${esc(nx.dateLabel)} ${esc(nx.day)} · ${esc(nx.shiftDisplay)}</small><b>${esc(nx.fac)}${fname(nx.fac) ? ' — ' + esc(fname(nx.fac)) : ''}</b><small>Room ${esc(nx.room)}</small>${phone(nx.fac) ? `<a class="nxcall" href="tel:${esc(phone(nx.fac))}">Call · ${esc(phone(nx.fac))}</a>` : ''}</div>` : ''}</div>`;
+    let last = '';
+    $('cards').innerHTML = `<div class="list">${rows.map((d) => { const h = d.date !== last ? `<div class="day">${esc(d.day)}, ${esc(d.dateLabel)}${rel(d.date) ? ' · ' + rel(d.date) : ''}</div>` : ''; last = d.date;
+      return `${h}<article class="dc${d.date < t ? ' past' : ''}${d === nx ? ' nx' : ''}">${dateBox(d)}<div class="db"><div class="r1"><span class="time">${esc(d.shiftDisplay)}</span>${d === nx ? '<span class="tg now">Next</span>' : ''}</div>${ciRow({ fac: d.fac, room: d.room }, null)}</div></article>`; }).join('')}</div>`;
+    $('sheet').innerHTML = paperHead(c, 'List', 'Chief Invigilators', '', 'Total Shifts', new Set(rows.map((d) => d.date + d.slot)).size) +
+      `<table class="t"><thead><tr><th>Date &amp; Day</th><th>Shift &amp; Time</th><th>CI Room</th><th>Chief Invigilator</th></tr></thead><tbody>` +
+      rows.map((d) => `<tr class="${d.date < t ? 'past' : ''}"><td class="l">${esc(d.dateLabel)} ${esc(d.day)}</td><td style="white-space:nowrap">${esc(d.shiftDisplay)}</td><td>${esc(d.room)}</td><td class="ci">${ppl([d.fac], true)}</td></tr>`).join('') +
+      '</tbody></table></div><p class="note">Tap an initial for name and phone.</p>';
+    open('ci');
+  }
   function open(hash) { applyMode(); show('view'); setHash(hash); window.scrollTo(0, 0); }
   function applyMode() {
     const mode = store.get('mode') || (window.innerWidth < 760 ? 'cards' : 'sheet');
@@ -223,6 +249,7 @@
       if (/^fac-/.test(h)) return showFaculty(h.slice(4).toUpperCase());
       if (/^room-/.test(h)) { const r = Parser.allRooms(S.sched).find((x) => x.replace(/[^A-Za-z0-9-]/g, '') === h.slice(5)); if (r) return showRoom(r); }
       if (/^date-/.test(h)) return showDate(h.slice(5));
+      if (h === 'ci') return showCI();
     }
     showHome();
   }
@@ -260,11 +287,12 @@
     if (!cur) Parser.allFaculty(S.sched).forEach((ini, i) => { if (i) doc.addPage(); PdfGen.drawSheet(doc, PdfGen.facultyOpts(c, ini, Parser.facultyDuties(S.sched, ini), S.fac)); });
     else if (cur.kind === 'fac') PdfGen.drawSheet(doc, PdfGen.facultyOpts(c, cur.key, Parser.facultyDuties(S.sched, cur.key), S.fac));
     else if (cur.kind === 'room') PdfGen.drawSheet(doc, PdfGen.roomOpts(c, cur.key, Parser.roomDuties(S.sched, cur.key), S.fac));
+    else if (cur.kind === 'ci') PdfGen.drawSheet(doc, PdfGen.ciOpts(c, Parser.ciRoster(S.sched), S.fac));
     else PdfGen.drawSheet(doc, PdfGen.dateOpts(c, cur.label, Parser.dateDuties(S.sched, cur.key), S.fac));
     return doc;
   }
   const fileTag = () => (cfg().title.match(/(spring|summer|fall)\s*\d{4}/i) || ['Exam'])[0].replace(/\s+/g, '');
-  const pdfName = (cur) => `${cur.kind === 'fac' ? cur.key : cur.kind === 'room' ? 'Room-' + cur.key : 'Date-' + cur.label.split(' ')[0]}_Invigilation_${fileTag()}.pdf`;
+  const pdfName = (cur) => `${cur.kind === 'fac' ? cur.key : cur.kind === 'room' ? 'Room-' + cur.key : cur.kind === 'ci' ? 'Chief-Invigilators' : 'Date-' + cur.label.split(' ')[0]}_Invigilation_${fileTag()}.pdf`;
 
   /* ---------- events ---------- */
   wireUpload('dutyDrop', 'dutyFile', 'dutySt', loadDuty);
@@ -273,7 +301,7 @@
   $('qx').addEventListener('click', () => { $('q').value = S.q = ''; $('qx').hidden = true; showHome(); $('q').focus(); });
   $('searchForm').addEventListener('submit', (e) => { e.preventDefault(); $('q').blur(); searchEnter(); });
   $('homeLink').addEventListener('click', () => { $('q').value = S.q = ''; $('qx').hidden = true; showHome(); });
-  document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => { S.tab = b.dataset.tab; store.set('tab', S.tab); showHome(); }));
+  document.querySelectorAll('.tab[data-tab]').forEach((b) => b.addEventListener('click', () => { S.tab = b.dataset.tab; store.set('tab', S.tab); showHome(); }));
   document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { store.set('mode', b.dataset.mode); applyMode(); }));
   document.addEventListener('click', (e) => {
     const g = e.target.closest('[data-go]'); if (g) { go(g.dataset.go); return; }

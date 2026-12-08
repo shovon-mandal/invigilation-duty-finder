@@ -76,8 +76,9 @@ a{color:var(--blue-d)}
 main{max-width:1100px;margin:auto;padding:18px max(4vw,14px) 110px;display:grid;gap:18px}
 .msg{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:var(--sh)}
 .tabs{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:5px;box-shadow:var(--sh);position:sticky;top:8px;z-index:5}
-.tab{flex:1;min-height:42px;border:0;border-radius:10px;background:none;font-weight:600;cursor:pointer;color:var(--mute)}
+.tab{flex:1;min-height:42px;border:0;border-radius:10px;background:none;font-weight:600;font-size:15px;padding:0 4px;cursor:pointer;color:var(--mute)}
 .tab[aria-selected=true]{background:var(--blue);color:#fff}
+.tab.ci{color:var(--red);flex:.9}
 .tab span{font-weight:500;opacity:.8;font-size:13px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:10px;margin-top:14px}
 .tile{display:flex;align-items:center;gap:12px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;cursor:pointer;box-shadow:var(--sh);min-height:66px;color:var(--ink)}
@@ -92,7 +93,7 @@ main{max-width:1100px;margin:auto;padding:18px max(4vw,14px) 110px;display:grid;
 .tile.today{box-shadow:0 0 0 2px var(--blue) inset}
 .tile.past{opacity:.6}
 .empty{color:var(--mute);padding:24px;text-align:center;grid-column:1/-1}
-@media(max-width:520px){.grid{grid-template-columns:1fr 1fr;gap:8px}.tile{padding:10px;gap:10px}.tile .av{width:40px;height:40px;font-size:13px}.tile b{font-size:14px}}
+@media(max-width:520px){.tab{font-size:13.5px}.tab span{font-size:11px}.grid{grid-template-columns:1fr 1fr;gap:8px}.tile{padding:10px;gap:10px}.tile .av{width:40px;height:40px;font-size:13px}.tile b{font-size:14px}}
 </style>
 <main id="main">
   <section class="msg" id="empty">Loading the duty list…</section>
@@ -102,6 +103,7 @@ main{max-width:1100px;margin:auto;padding:18px max(4vw,14px) 110px;display:grid;
       <button class="tab" role="tab" type="button" data-tab="fac" aria-selected="true">Faculty <span id="nFac"></span></button>
       <button class="tab" role="tab" type="button" data-tab="room" aria-selected="false">Rooms <span id="nRoom"></span></button>
       <button class="tab" role="tab" type="button" data-tab="date" aria-selected="false">Dates <span id="nDate"></span></button>
+      <button class="tab ci" type="button" data-go="ci">CI list</button>
     </div>
     <div class="grid" id="tiles"></div>
   </section>
@@ -168,6 +170,12 @@ main{max-width:1100px;margin:auto;padding:18px max(4vw,14px) 110px;display:grid;
 .pc small{display:block;font-size:12px;color:var(--mute);line-height:1.2}
 .cit{font-style:normal;font-size:10px;font-weight:800;color:#fff;background:var(--red);border-radius:6px;padding:1px 5px;margin-left:4px;vertical-align:1px}
 .pc.c .av{background:light-dark(#fde8e8,#3a1d22);color:var(--red)}
+.cirow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.callb{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;background:var(--blue);color:#fff;font-weight:700;font-size:14px;text-decoration:none}
+.callb svg{width:16px;height:16px}
+.nxcall{justify-self:start;margin-top:6px;background:#fff;color:#1f5f99;border-radius:999px;padding:8px 14px;font-weight:700;text-decoration:none;font-size:14px}
+.cibox{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.cish{display:grid;gap:6px}
 .lbl{font-size:12px;color:var(--mute);font-weight:600;margin-bottom:-3px}
 </style>
 
@@ -219,8 +227,8 @@ window.addEventListener('error', function (e) {
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="js/parser.js?v=202612090414"></script>
-<script src="js/pdfgen.js?v=202612090414"></script>
-<script src="js/app.js?v=202612090414"></script>
+<script src="js/parser.js?v=202612090419"></script>
+<script src="js/pdfgen.js?v=202612090419"></script>
+<script src="js/app.js?v=202612090419"></script>
 </body>
 </html>

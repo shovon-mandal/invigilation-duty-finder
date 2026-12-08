@@ -374,35 +374,44 @@
 
   /* ---------- derived views ---------- */
   function slotKey(d) { return d.date + '|' + d.slot + '|' + d.room; }
+  const shiftKey = (d) => d.date + '|' + d.slot;
+  // chief invigilators of every shift: { "date|slot": [{fac, room}] }
+  function shiftCIs(schedule) {
+    const m = {};
+    schedule.duties.forEach((d) => { if (d.ci) (m[shiftKey(d)] = m[shiftKey(d)] || []).push({ fac: d.fac, room: d.room }); });
+    return m;
+  }
+  // the CI for a room in a shift: the one sitting in that room, else every CI of the shift
+  function ciFor(cis, d) {
+    const all = cis[shiftKey(d)] || [];
+    const here = all.filter((c) => c.room === d.room);
+    return here.length ? here : all;
+  }
   function facultyDuties(schedule, ini) {
     ini = ini.toUpperCase();
-    const bySlot = {};
+    const bySlot = {}; const cis = shiftCIs(schedule);
     schedule.duties.forEach((d) => { (bySlot[slotKey(d)] = bySlot[slotKey(d)] || []).push(d); });
     return schedule.duties.filter((d) => d.fac === ini).map((d) => {
-      const mates = bySlot[slotKey(d)];
-      const ci = mates.filter((m) => m.ci).map((m) => m.fac);
-      return { ...d, type: d.ci ? 'Chief Invigilator' : 'Invigilator', with: mates.filter((m) => m.fac !== ini).map((m) => m.fac), ciList: ci };
+      const ci = ciFor(cis, d);
+      return { ...d, type: d.ci ? 'Chief Invigilator' : 'Invigilator', with: bySlot[slotKey(d)].filter((m) => m.fac !== ini).map((m) => m.fac), ciList: ci.map((c) => c.fac), ciInfo: ci };
     });
+  }
+  function groupSlots(schedule, filter) {
+    const groups = {}; const cis = shiftCIs(schedule);
+    schedule.duties.filter(filter).forEach((d) => {
+      const k = slotKey(d);
+      if (!groups[k]) { const ci = ciFor(cis, d); groups[k] = { ...d, facs: [], ciList: ci.map((c) => c.fac), ciInfo: ci }; }
+      groups[k].facs.push(d.fac);
+    });
+    return Object.values(groups);
   }
   function roomDuties(schedule, room) {
     const want = String(room).toUpperCase().replace(/\s+/g, '');
-    const groups = {};
-    schedule.duties.filter((d) => d.room.toUpperCase().replace(/\s+/g, '') === want).forEach((d) => {
-      const k = slotKey(d);
-      (groups[k] = groups[k] || { ...d, facs: [], ciList: [] });
-      groups[k].facs.push(d.fac); if (d.ci) groups[k].ciList.push(d.fac);
-    });
-    return Object.values(groups);
+    return groupSlots(schedule, (d) => d.room.toUpperCase().replace(/\s+/g, '') === want);
   }
-  function dateDuties(schedule, date) {
-    const groups = {};
-    schedule.duties.filter((d) => d.date === date).forEach((d) => {
-      const k = slotKey(d);
-      (groups[k] = groups[k] || { ...d, facs: [], ciList: [] });
-      groups[k].facs.push(d.fac); if (d.ci) groups[k].ciList.push(d.fac);
-    });
-    return Object.values(groups);
-  }
+  function dateDuties(schedule, date) { return groupSlots(schedule, (d) => d.date === date); }
+  // one row per chief invigilator per shift
+  function ciRoster(schedule) { return schedule.duties.filter((d) => d.ci).map((d) => ({ ...d })); }
   function allDates(schedule) {
     const m = {}; schedule.duties.forEach((d) => { (m[d.date] = m[d.date] || { date: d.date, dateLabel: d.dateLabel, day: d.day, n: 0, rooms: new Set() }).n++; m[d.date].rooms.add(d.slot + d.room); });
     return Object.values(m).map((x) => ({ date: x.date, dateLabel: x.dateLabel, day: x.day, n: x.n, slots: x.rooms.size }));
@@ -410,6 +419,6 @@
   function allFaculty(schedule) { return [...new Set(schedule.duties.map((d) => d.fac))].sort(); }
   function allRooms(schedule) { return [...new Set(schedule.duties.map((d) => d.room))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })); }
 
-  const api = { parseDate, parseRange, parseCell, parseOthers, gridToSchedule, pdfItemsToSchedule, parseFacultyGrid, pdfItemsToFaculty, parseFacultyLines, facultyDuties, roomDuties, dateDuties, allDates, allFaculty, allRooms };
+  const api = { parseDate, parseRange, parseCell, parseOthers, gridToSchedule, pdfItemsToSchedule, parseFacultyGrid, pdfItemsToFaculty, parseFacultyLines, facultyDuties, roomDuties, dateDuties, ciRoster, shiftCIs, allDates, allFaculty, allRooms };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Parser = api;
 })(typeof window !== 'undefined' ? window : globalThis);
