@@ -12,7 +12,7 @@ A static web app (works on GitHub Pages) for exam invigilation duty lists.
 - Tap any initial to see full name, designation and phone.
 - **Download PDF / Print** — always exactly one A4 page (rows shrink to fit). "Download all faculty" gives one page per faculty.
 
-Everything runs in the browser; uploaded files never leave the device (they are kept in the browser's localStorage).
+Everything runs in the browser. Visitors only search and download; the upload boxes appear only in admin mode (open the site with `#admin` at the end of the URL, `#user` to leave). Uploads stay in that one browser — to change what everyone sees, update the files in `data/`.
 
 ## Default data for everyone
 `data/config.json` tells the site which files to load for visitors who have not uploaded anything:

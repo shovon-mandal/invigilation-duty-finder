@@ -16,6 +16,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#f4f7fb,#0f1722);--card:light-dark(#fff,#16212f);--ink:light-dark(#14202c,#e6edf5);--mute:light-dark(#5a6b7c,#9db0c3);--blue:#2e75b6;--blue2:light-dark(#6fa8dc,#3d78b0);--pale:light-dark(#eaf2fa,#1b2c40);--line:light-dark(#c9d6e3,#2a3c52);--red:light-dark(#c00000,#ff6b6b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.1;margin:0}
 button,input,select{font:inherit}
@@ -39,12 +40,13 @@ button,input,select{font:inherit}
 .up b{font-size:16px}.up small{opacity:.9;font-size:13px}
 .up .st{font-size:13px;background:rgba(0,0,0,.18);border-radius:8px;padding:4px 8px;justify-self:start}
 .up input{display:none}
+.ups[hidden]{display:none}
 .search{display:flex;gap:10px;flex-wrap:wrap}
 .search input{flex:1 1 260px;min-height:50px;border-radius:12px;border:0;padding:0 16px;font-size:17px;background:#fff;color:#14202c}
 .search .btn{background:#fff;color:var(--blue);border:0;min-height:50px}
 </style>
 <header class="top"><div class="in">
-  <div><h1>Invigilation Duty Finder</h1><p id="metaLine">Upload the duty list and the faculty list, then search by initial, name or room.</p></div>
+  <div><h1>Invigilation Duty Finder <span id="adminTag" hidden style="font:600 13px Inter,sans-serif;background:#fff;color:#2e75b6;border-radius:999px;padding:4px 10px;vertical-align:middle">Admin · <a href="#user" style="color:#c00000">exit</a></span></h1><p id="metaLine">Upload the duty list and the faculty list, then search by initial, name or room.</p></div>
   <div class="ups">
     <label class="up" id="dutyDrop"><b>Duty list</b><small>Excel, CSV or PDF — matrix or list format</small><span class="st" id="dutySt">Not loaded</span><input type="file" id="dutyFile" accept=".xlsx,.xls,.xlsm,.csv,.ods,.pdf"></label>
     <label class="up" id="facDrop"><b>Faculty list</b><small>Excel, CSV or PDF — name, initial, phone</small><span class="st" id="facSt">Not loaded</span><input type="file" id="facFile" accept=".xlsx,.xls,.xlsm,.csv,.ods,.pdf"></label>

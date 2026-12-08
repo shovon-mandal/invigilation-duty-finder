@@ -9,6 +9,19 @@
   };
   if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
+  /* admin mode: #admin turns it on (remembered in this browser), #user turns it off */
+  function checkAdmin() {
+    const h = location.hash;
+    if (h === '#admin') { store.set('admin', true); history.replaceState(null, '', location.pathname); }
+    if (h === '#user') { store.del('admin'); history.replaceState(null, '', location.pathname); }
+    const on = !!store.get('admin');
+    document.querySelector('.ups').hidden = !on;
+    $('clearBtn').hidden = !on;
+    $('adminTag').hidden = !on;
+    return on;
+  }
+  let ADMIN = checkAdmin();
+
   const S = { sched: null, fac: {}, dutySrc: '', facSrc: '', cfg: null, cur: null };
   const UNI = 'Northern University of Business and Technology Khulna';
 
@@ -113,6 +126,7 @@
   }
   function showHome() {
     S.cur = null;
+    if (!S.sched && !ADMIN) { $('empty').textContent = 'The duty list has not been published yet. Please check back later.'; show('empty'); return; }
     if (!S.sched) { $('empty').textContent = 'Upload a duty list (Excel, CSV or PDF) above to begin. Adding the faculty list lets you see full names and phone numbers.'; show('empty'); return; }
     const counts = {}; S.sched.duties.forEach((d) => { counts[d.fac] = (counts[d.fac] || 0) + 1; });
     $('facChips').innerHTML = Parser.allFaculty(S.sched).map((i) => `<button class="chip" type="button" data-go="fac-${esc(i)}">${esc(i)}<span>${counts[i]}${S.fac[i] ? ' · ' + esc(S.fac[i].name) : ''}</span></button>`).join('');
@@ -207,7 +221,10 @@
     S.sched = null; S.fac = {}; S.dutySrc = S.facSrc = ''; S.cur = null;
     await loadDefaults(); refresh();
   });
-  window.addEventListener('hashchange', route);
+  window.addEventListener('hashchange', () => {
+    if (location.hash === '#admin' || location.hash === '#user') { ADMIN = checkAdmin(); location.reload(); return; }
+    route();
+  });
 
   /* ---------- start: saved uploads, else files in data/ ---------- */
   async function loadDefaults() {
@@ -220,8 +237,8 @@
     try { if (!Object.keys(S.fac).length && conf.faculty) await loadFac(await get(conf.faculty), conf.faculty.split('/').pop(), false); } catch (e) { console.warn(e); }
   }
   (async () => {
-    const sc = store.get('sched'); if (sc && sc.duties) { S.sched = sc; S.dutySrc = store.get('dutySrc') || 'saved upload'; }
-    const fc = store.get('fac'); if (fc && Object.keys(fc).length) { S.fac = fc; S.facSrc = store.get('facSrc') || 'saved upload'; }
+    const sc = ADMIN && store.get('sched'); if (sc && sc.duties) { S.sched = sc; S.dutySrc = store.get('dutySrc') || 'saved upload'; }
+    const fc = ADMIN && store.get('fac'); if (fc && Object.keys(fc).length) { S.fac = fc; S.facSrc = store.get('facSrc') || 'saved upload'; }
     await loadDefaults();
     refresh();
   })();
