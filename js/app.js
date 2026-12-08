@@ -41,10 +41,20 @@
   }
   const isPdf = (name, buf) => /\.pdf$/i.test(name) || new Uint8Array(buf.slice(0, 4)).join() === '37,80,68,70';
 
+  // a duty file may also carry the faculty list (another sheet / another page) — pick it up too
   async function parseDuty(buf, name) {
-    if (isPdf(name, buf)) return Parser.pdfItemsToSchedule(await pdfItems(buf));
-    let best = null;
-    grids(buf).forEach((g) => { const r = Parser.gridToSchedule(g); if (r && (!best || r.duties.length > best.duties.length)) best = r; });
+    if (isPdf(name, buf)) {
+      const items = await pdfItems(buf);
+      const r = Parser.pdfItemsToSchedule(items);
+      if (r) r.faculty = Parser.pdfItemsToFaculty(items);
+      return r;
+    }
+    let best = null; const fac = {};
+    grids(buf).forEach((g) => {
+      const r = Parser.gridToSchedule(g); if (r && (!best || r.duties.length > best.duties.length)) best = r;
+      Object.assign(fac, Parser.parseFacultyGrid(g));
+    });
+    if (best) best.faculty = fac;
     return best;
   }
   async function parseFac(buf, name) {
@@ -57,11 +67,15 @@
     if (!r || !r.duties.length) throw new Error('No duties found in this file. It needs a header row with "Date" and "Shift/Time", and either faculty initials as columns or Room + Faculty columns.');
     S.sched = r; S.dutySrc = name;
     if (save) { store.set('sched', r); store.set('dutySrc', name); }
+    if (r.faculty && Object.keys(r.faculty).length) {
+      S.fac = r.faculty; S.facSrc = name + ' (built in)'; S.facBuiltIn = true;
+      if (save) { store.set('fac', S.fac); store.set('facSrc', S.facSrc); }
+    } else if (S.facBuiltIn) { S.fac = {}; S.facSrc = ''; S.facBuiltIn = false; if (save) { store.del('fac'); store.del('facSrc'); } }
   }
   async function loadFac(buf, name, save) {
     const r = await parseFac(buf, name);
     if (!r || !Object.keys(r).length) throw new Error('No faculty rows found. Each row needs a name, an initial (all caps) and a mobile number.');
-    S.fac = r; S.facSrc = name;
+    S.fac = r; S.facSrc = name; S.facBuiltIn = false;
     if (save) { store.set('fac', r); store.set('facSrc', name); }
   }
 
@@ -138,7 +152,10 @@
 
   function refresh() {
     $('dutySt').textContent = S.sched ? `✓ ${S.dutySrc} — ${S.sched.duties.length} duties, ${Parser.allFaculty(S.sched).length} faculty` : 'Not loaded';
-    $('facSt').textContent = Object.keys(S.fac).length ? `✓ ${S.facSrc} — ${Object.keys(S.fac).length} members` : 'Not loaded';
+    $('facSt').textContent = Object.keys(S.fac).length ? `✓ ${S.facSrc} — ${Object.keys(S.fac).length} members` : 'Not found in the duty list — please upload';
+    $('facDrop').hidden = !!S.facBuiltIn;
+    $('facNote').hidden = !S.facBuiltIn;
+    $('facNote').textContent = S.facBuiltIn ? `✓ Faculty list found inside the duty file — ${Object.keys(S.fac).length} members` : '';
     if (S.sched) {
       const ds = S.sched.duties; $('metaLine').textContent = `${cfg().title} · ${ds[0].dateLabel} to ${ds[ds.length - 1].dateLabel}`;
       const opts = Parser.allFaculty(S.sched).map((i) => `<option value="${esc(i)}">${esc(S.fac[i] ? S.fac[i].name : 'Faculty')}</option>`)
@@ -218,7 +235,7 @@
   $('allPdfBtn').addEventListener('click', () => { if (S.sched) buildPdf('all').save(`All_Faculty_Invigilation_${fileTag()}.pdf`); });
   $('clearBtn').addEventListener('click', async () => {
     ['sched', 'dutySrc', 'fac', 'facSrc'].forEach(store.del);
-    S.sched = null; S.fac = {}; S.dutySrc = S.facSrc = ''; S.cur = null;
+    S.sched = null; S.fac = {}; S.dutySrc = S.facSrc = ''; S.facBuiltIn = false; S.cur = null;
     await loadDefaults(); refresh();
   });
   window.addEventListener('hashchange', () => {
@@ -238,7 +255,7 @@
   }
   (async () => {
     const sc = ADMIN && store.get('sched'); if (sc && sc.duties) { S.sched = sc; S.dutySrc = store.get('dutySrc') || 'saved upload'; }
-    const fc = ADMIN && store.get('fac'); if (fc && Object.keys(fc).length) { S.fac = fc; S.facSrc = store.get('facSrc') || 'saved upload'; }
+    const fc = ADMIN && store.get('fac'); if (fc && Object.keys(fc).length) { S.fac = fc; S.facSrc = store.get('facSrc') || 'saved upload'; S.facBuiltIn = /\(built in\)$/.test(S.facSrc); }
     await loadDefaults();
     refresh();
   })();

@@ -48,7 +48,7 @@ button,input,select{font:inherit}
 <header class="top"><div class="in">
   <div><h1>Invigilation Duty Finder <span id="adminTag" hidden style="font:600 13px Inter,sans-serif;background:#fff;color:#2e75b6;border-radius:999px;padding:4px 10px;vertical-align:middle">Admin · <a href="#user" style="color:#c00000">exit</a></span></h1><p id="metaLine">Upload the duty list and the faculty list, then search by initial, name or room.</p></div>
   <div class="ups">
-    <label class="up" id="dutyDrop"><b>Duty list</b><small>Excel, CSV or PDF — matrix or list format</small><span class="st" id="dutySt">Not loaded</span><input type="file" id="dutyFile" accept=".xlsx,.xls,.xlsm,.csv,.ods,.pdf"></label>
+    <label class="up" id="dutyDrop"><b>Duty list</b><small>Excel, CSV or PDF — matrix or list format. A faculty list inside the same file (extra sheet or page) is picked up too.</small><span class="st" id="dutySt">Not loaded</span><span class="st" id="facNote" hidden></span><input type="file" id="dutyFile" accept=".xlsx,.xls,.xlsm,.csv,.ods,.pdf"></label>
     <label class="up" id="facDrop"><b>Faculty list</b><small>Excel, CSV or PDF — name, initial, phone</small><span class="st" id="facSt">Not loaded</span><input type="file" id="facFile" accept=".xlsx,.xls,.xlsm,.csv,.ods,.pdf"></label>
   </div>
   <form class="search" id="searchForm" autocomplete="off">
