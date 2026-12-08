@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#2e75b6">
-<title>Invigilation Duty Finder</title>
+<title>Invigilation Duty Finder · NUBTK CSE</title>
 <meta name="claude:search" content="A tool that reads an exam invigilation duty list (Excel, CSV or PDF) and a faculty list, then lets you look up duties by faculty, room or date. Duties show as cards on phones and as a printed roster sheet on larger screens, with one-page A4 PDF download. Looks like a blue university duty roster.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700;800&display=swap" rel="stylesheet">
@@ -34,8 +34,13 @@ a{color:var(--blue-d)}
 <style>
 .top{background:var(--blue);color:#fff;padding:18px max(5vw,16px) 20px}
 .top .in{max-width:1100px;margin:auto;display:grid;gap:14px}
+.inst{display:flex;align-items:center;gap:14px;padding-bottom:14px;border-bottom:1px solid rgba(255,255,255,.28)}
+.seal{flex:none;width:58px;height:58px;border-radius:50%;background:#fff;color:#1f5f99;display:grid;place-items:center;font:800 12px "Inter Tight",sans-serif;letter-spacing:.02em;box-shadow:0 0 0 3px rgba(255,255,255,.35)}
+.inst b{display:block;font:700 clamp(15px,2.6vw,20px)/1.2 "Inter Tight",sans-serif;text-transform:uppercase;letter-spacing:.01em}
+.inst span{display:block;font-size:clamp(13px,2vw,15px);opacity:.92;margin-top:2px}
+.top{border-bottom:4px solid #1f5f99}
 .brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.brand h1{font-size:clamp(22px,4.4vw,34px);cursor:pointer}
+.brand h1{font-size:clamp(22px,4vw,30px);cursor:pointer;font-weight:700}
 .adm{font:600 12px Inter,sans-serif;background:#fff;color:var(--blue);border-radius:999px;padding:4px 10px}
 .adm a{color:#c00000}
 .meta{margin:2px 0 0;opacity:.92;font-size:14px}
@@ -54,6 +59,10 @@ a{color:var(--blue-d)}
 .upx .btn{background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.4);min-height:38px;font-size:14px}
 </style>
 <header class="top"><div class="in">
+  <div class="inst">
+    <div class="seal" aria-hidden="true">NUBTK</div>
+    <div><b id="uniName">Northern University of Business and Technology Khulna</b><span id="deptName">Department of Computer Science and Engineering</span></div>
+  </div>
   <div>
     <div class="brand"><h1 id="homeLink" title="Home">Invigilation Duty Finder</h1><span class="adm" id="adminTag" hidden>Admin · <a href="#user">exit</a></span></div>
     <p class="meta" id="metaLine">Search your exam duties by initial, name, room or date.</p>
@@ -227,8 +236,8 @@ window.addEventListener('error', function (e) {
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="js/parser.js?v=202612090419"></script>
-<script src="js/pdfgen.js?v=202612090419"></script>
-<script src="js/app.js?v=202612090419"></script>
+<script src="js/parser.js?v=202612090425"></script>
+<script src="js/pdfgen.js?v=202612090425"></script>
+<script src="js/app.js?v=202612090425"></script>
 </body>
 </html>

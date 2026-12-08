@@ -240,6 +240,7 @@
     $('facDrop').hidden = !!S.facBuiltIn;
     $('facNote').hidden = !S.facBuiltIn;
     $('facNote').textContent = S.facBuiltIn ? `✓ Faculty list found inside the duty file — ${Object.keys(S.fac).length} members` : '';
+    { const c = cfg(); $('uniName').textContent = c.uni; $('deptName').textContent = c.dept; }
     if (S.sched) { const ds = S.sched.duties; $('metaLine').textContent = `${cfg().title} · ${ds[0].dateLabel} – ${ds[ds.length - 1].dateLabel}`; }
     route();
   }
