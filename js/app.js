@@ -127,6 +127,7 @@
     S.cur = { kind: 'fac', key: ini };
     $('vhead').innerHTML = `<div class="vhead"><div class="who"><div class="av"${ini.length >= 4 ? ' style="font-size:15px"' : ''}>${esc(ini)}</div><div><h2>${esc(f ? f.name : ini)}</h2><p>${f ? esc([f.designation, f.subject].filter(Boolean).join(' · ')) : 'Faculty code ' + esc(ini)}${f && f.phones[0] ? ` · <a href="tel:${esc(f.phones[0])}">${esc(f.phones[0])}</a>` : ''}</p></div></div>
       ${stats([[ds.length, 'Total duties'], [left.length, 'Remaining'], [ds.filter((d) => d.ci).length, 'As CI']])}
+      ${left.length ? `<div class="calrow"><button class="btn pri" id="icsBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>Add to calendar (.ics)</button><small>${left.length} upcoming dut${left.length === 1 ? 'y' : 'ies'} · reminders at 9:00 PM the evening before and 1 hour before</small><div class="calst" id="calSt" hidden></div></div>` : ''}
       ${nx ? `<div class="next"><small>Next duty${rel(nx.date) ? ' · ' + rel(nx.date) : ''}</small><b>${esc(nx.dateLabel)} ${esc(nx.day)} · ${esc(nx.shiftDisplay)}</b><small>Room ${esc(nx.room)} · ${esc(nx.type)}${nx.with.length ? ' · with ' + esc(nx.with.join(', ')) : ''}${!nx.ci && nx.ciInfo.length ? ' · CI ' + esc(nx.ciInfo.map((c) => c.fac + (fname(c.fac) ? ' (' + fname(c.fac) + ')' : '') + ' in ' + c.room).join(', ')) : ''}</small>${!nx.ci && nx.ciInfo.length && phone(nx.ciInfo[0].fac) ? `<a class="nxcall" href="tel:${esc(phone(nx.ciInfo[0].fac))}">Call CI · ${esc(phone(nx.ciInfo[0].fac))}</a>` : ''}</div>` : (ds.length ? '<div class="next"><b>All duties are done</b></div>' : '')}</div>`;
     $('cards').innerHTML = ds.length ? `<div class="list">${ds.map((d) => `<article class="dc${d.date < t ? ' past' : ''}${d === nx ? ' nx' : ''}">${dateBox(d)}<div class="db">
         <div class="r1"><span class="time">${esc(d.shiftDisplay)}</span>${d === nx ? '<span class="tg now">Next</span>' : ''}${rel(d.date) && d !== nx ? `<span class="tg now">${rel(d.date)}</span>` : ''}${d.ci ? '<span class="tg ci">Chief Invigilator</span>' : ''}</div>
@@ -283,6 +284,23 @@
   }
   const closeDlg = () => { $('dlg').hidden = true; };
 
+  /* ---------- calendar file (.ics) ---------- */
+  function calStatus(msg, kind) { const el = $('calSt'); if (!el) return; el.hidden = !msg; el.className = 'calst' + (kind ? ' ' + kind : ''); el.textContent = msg || ''; }
+  function icsDownload() {
+    if (!S.cur || S.cur.kind !== 'fac') return;
+    const ini = S.cur.key;
+    const text = DutyCal.ics(ini, Parser.facultyDuties(S.sched, ini), S.fac, { site: location.origin + location.pathname, title: cfg().title, today: todayKey() });
+    const name = `${ini}_Invigilation_${fileTag()}.ics`;
+    if (window.AndroidBridge) {
+      if (AndroidBridge.saveFile) { AndroidBridge.saveFile(btoa(unescape(encodeURIComponent(text))), name, 'text/calendar', true); calStatus('Saved ' + name + ' to Downloads.', 'ok'); }
+      else calStatus('This version of the app cannot save calendar files. Install the latest APK, or open the website in Chrome.', 'bad');
+      return;
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/calendar' })); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    calStatus('Downloaded ' + name + '. Open it to add your duties to your calendar.', 'ok');
+  }
+
   /* ---------- PDF ---------- */
   function buildPdf(cur) {
     const doc = PdfGen.newDoc(); const c = cfg();
@@ -315,6 +333,7 @@
   document.addEventListener('click', (e) => {
     const g = e.target.closest('[data-go]'); if (g) { go(g.dataset.go); return; }
     const ini = e.target.closest('[data-ini]'); if (ini) { openDlg(ini.dataset.ini); return; }
+    if (e.target.closest('#icsBtn')) { icsDownload(); return; }
     if (e.target === $('dlg')) closeDlg();
   });
   $('dlgClose').addEventListener('click', closeDlg);

@@ -69,3 +69,8 @@ python3 -m http.server 8000   # then open http://localhost:8000
 - **Signing:** no key is stored in the repo. For APK updates that install over the old app, add two repository secrets
   (Settings → Secrets and variables → Actions): `ANDROID_KEYSTORE_B64` (base64 of a .jks/.keystore file) and `ANDROID_KEYSTORE_PASS`.
   Without them each build uses a one-off key, so a newer APK needs the old app uninstalled first.
+
+## Calendar file (.ics)
+On a faculty page, **Add to calendar (.ics)** downloads that faculty's upcoming duties as one calendar file.
+Every event has two reminders: 9:00 PM the evening before, and 1 hour before. Room, shift, co-invigilators and the chief invigilator (with phone numbers) are in the event notes.
+Apple Calendar, Outlook and Samsung Calendar keep the reminders. Google Calendar imports the events but replaces the reminders with your default notifications.
