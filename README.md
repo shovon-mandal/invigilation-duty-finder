@@ -69,18 +69,3 @@ python3 -m http.server 8000   # then open http://localhost:8000
 - **Signing:** no key is stored in the repo. For APK updates that install over the old app, add two repository secrets
   (Settings → Secrets and variables → Actions): `ANDROID_KEYSTORE_B64` (base64 of a .jks/.keystore file) and `ANDROID_KEYSTORE_PASS`.
   Without them each build uses a one-off key, so a newer APK needs the old app uninstalled first.
-
-## Google Calendar
-On a faculty page, **Add to Google Calendar** adds every upcoming duty to the visitor's own Google Calendar with two reminders:
-**9:00 PM the evening before** and **1 hour before**. Tapping it again later updates changed duties and removes ones that are gone.
-Each duty card also has **+ Calendar** for a single duty. **.ics file** gives the same events (with both reminders) for Apple Calendar, Outlook or Samsung Calendar.
-Inside the Android app the button opens the site in Chrome, because Google does not allow sign-in inside apps.
-
-One-time setup (site admin):
-1. https://console.cloud.google.com/ → create a project (e.g. *NUBTK Duty Finder*).
-2. APIs & Services → Library → enable **Google Calendar API**.
-3. OAuth consent screen → External → app name, support email → add scope `.../auth/calendar.events` → Publish (or add colleagues as test users).
-4. Credentials → Create credentials → OAuth client ID → *Web application* → Authorized JavaScript origins: `https://shovon-mandal.github.io`.
-5. Copy the Client ID into `data/config.json` → `"googleClientId": "....apps.googleusercontent.com"`.
-
-The Client ID is not a secret; there is no client secret in this site.
