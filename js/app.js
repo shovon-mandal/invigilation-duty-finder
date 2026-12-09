@@ -127,9 +127,10 @@
     S.cur = { kind: 'fac', key: ini };
     $('vhead').innerHTML = `<div class="vhead"><div class="who"><div class="av"${ini.length >= 4 ? ' style="font-size:15px"' : ''}>${esc(ini)}</div><div><h2>${esc(f ? f.name : ini)}</h2><p>${f ? esc([f.designation, f.subject].filter(Boolean).join(' · ')) : 'Faculty code ' + esc(ini)}${f && f.phones[0] ? ` · <a href="tel:${esc(f.phones[0])}">${esc(f.phones[0])}</a>` : ''}</p></div></div>
       ${stats([[ds.length, 'Total duties'], [left.length, 'Remaining'], [ds.filter((d) => d.ci).length, 'As CI']])}
+      ${left.length ? `<div class="calrow"><button class="btn pri" id="gcalBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>Add to Google Calendar</button><button class="btn" id="icsBtn" type="button">.ics file</button><small>${left.length} upcoming dut${left.length === 1 ? 'y' : 'ies'} · reminders the evening before (9:00 PM) and 1 hour before</small><div class="calst" id="calSt" hidden></div></div>` : ''}
       ${nx ? `<div class="next"><small>Next duty${rel(nx.date) ? ' · ' + rel(nx.date) : ''}</small><b>${esc(nx.dateLabel)} ${esc(nx.day)} · ${esc(nx.shiftDisplay)}</b><small>Room ${esc(nx.room)} · ${esc(nx.type)}${nx.with.length ? ' · with ' + esc(nx.with.join(', ')) : ''}${!nx.ci && nx.ciInfo.length ? ' · CI ' + esc(nx.ciInfo.map((c) => c.fac + (fname(c.fac) ? ' (' + fname(c.fac) + ')' : '') + ' in ' + c.room).join(', ')) : ''}</small>${!nx.ci && nx.ciInfo.length && phone(nx.ciInfo[0].fac) ? `<a class="nxcall" href="tel:${esc(phone(nx.ciInfo[0].fac))}">Call CI · ${esc(phone(nx.ciInfo[0].fac))}</a>` : ''}</div>` : (ds.length ? '<div class="next"><b>All duties are done</b></div>' : '')}</div>`;
     $('cards').innerHTML = ds.length ? `<div class="list">${ds.map((d) => `<article class="dc${d.date < t ? ' past' : ''}${d === nx ? ' nx' : ''}">${dateBox(d)}<div class="db">
-        <div class="r1"><span class="time">${esc(d.shiftDisplay)}</span>${d === nx ? '<span class="tg now">Next</span>' : ''}${rel(d.date) && d !== nx ? `<span class="tg now">${rel(d.date)}</span>` : ''}${d.ci ? '<span class="tg ci">Chief Invigilator</span>' : ''}</div>
+        <div class="r1"><span class="time">${esc(d.shiftDisplay)}</span>${d === nx ? '<span class="tg now">Next</span>' : ''}${rel(d.date) && d !== nx ? `<span class="tg now">${rel(d.date)}</span>` : ''}${d.ci ? '<span class="tg ci">Chief Invigilator</span>' : ''}${d.date >= t ? `<button class="tg calone" type="button" data-cal="${ds.indexOf(d)}" title="Add this duty to Google Calendar">+ Calendar</button>` : ''}</div>
         ${d.clash.length ? `<div class="warn">⚠ Time clash: also ${esc(d.clash.join(', '))} — please check with the exam office</div>` : ''}
         <div class="rm">Room<b>${esc(d.room)}</b></div>
         ${d.with.length ? `<div class="lbl">Duty with</div><div class="ppl2">${d.with.map((i) => pchip(i, d.ciList.includes(i))).join('')}</div>` : '<div class="rm">Alone in this room</div>'}
@@ -283,6 +284,41 @@
   }
   const closeDlg = () => { $('dlg').hidden = true; };
 
+  /* ---------- Google Calendar ---------- */
+  const siteUrl = () => location.origin + location.pathname;
+  function calStatus(msg, kind) { const el = $('calSt'); if (!el) return; el.hidden = !msg; el.className = 'calst' + (kind ? ' ' + kind : ''); el.textContent = msg || ''; }
+  function inApp() { return !!window.AndroidBridge; }
+  async function calSync(single) {
+    if (!S.cur || S.cur.kind !== 'fac') return;
+    if (inApp()) {
+      if (AndroidBridge.openExternal) { AndroidBridge.openExternal(siteUrl() + '#fac-' + S.cur.key); calStatus('Opened in your browser — tap “Add to Google Calendar” there (Google sign-in does not work inside apps).'); }
+      else calStatus('Google sign-in does not work inside this app. Open the website in Chrome and tap “Add to Google Calendar” there.', 'bad');
+      return;
+    }
+    if (!S.gcid) { calStatus('Google Calendar is not set up yet. The site admin needs to add a Google Client ID in data/config.json (see README). You can use the .ics file meanwhile.', 'bad'); return; }
+    const ini = S.cur.key; const ds = Parser.facultyDuties(S.sched, ini);
+    const opts = { site: siteUrl(), title: cfg().title, today: todayKey(), onStep: (m) => calStatus(m) };
+    try {
+      if (single !== undefined) {
+        const d = ds[single]; calStatus('Signing in to Google…');
+        await DutyCal.addOne(S.gcid, ini, d, S.fac, opts);
+        calStatus(`✓ Added ${d.dateLabel} ${d.shiftDisplay} (Room ${d.room}) with reminders at 9:00 PM the day before and 1 hour before.`, 'ok');
+      } else {
+        const r = await DutyCal.sync(S.gcid, ini, ds, S.fac, opts);
+        calStatus(`✓ Google Calendar updated: ${r.added} added, ${r.updated} updated${r.removed ? ', ' + r.removed + ' removed (no longer in the list)' : ''}. Reminders: 9:00 PM the day before and 1 hour before. Tap again any time the list changes.`, 'ok');
+      }
+    } catch (e) { console.error(e); calStatus('⚠ ' + (e.message || 'Could not reach Google Calendar'), 'bad'); }
+  }
+  function icsDownload() {
+    if (!S.cur || S.cur.kind !== 'fac') return;
+    const ini = S.cur.key; const text = DutyCal.ics(ini, Parser.facultyDuties(S.sched, ini), S.fac, { site: siteUrl(), title: cfg().title, today: todayKey() });
+    const name = `${ini}_Invigilation_${fileTag()}.ics`;
+    if (inApp() && AndroidBridge.saveFile) { AndroidBridge.saveFile(btoa(unescape(encodeURIComponent(text))), name, 'text/calendar', true); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/calendar' })); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    calStatus('Downloaded ' + name + '. Open it to add the duties (with both reminders) to Apple Calendar, Outlook or Samsung Calendar. For Google Calendar use the blue button.', 'ok');
+  }
+
   /* ---------- PDF ---------- */
   function buildPdf(cur) {
     const doc = PdfGen.newDoc(); const c = cfg();
@@ -315,6 +351,9 @@
   document.addEventListener('click', (e) => {
     const g = e.target.closest('[data-go]'); if (g) { go(g.dataset.go); return; }
     const ini = e.target.closest('[data-ini]'); if (ini) { openDlg(ini.dataset.ini); return; }
+    if (e.target.closest('#gcalBtn')) { calSync(); return; }
+    if (e.target.closest('#icsBtn')) { icsDownload(); return; }
+    const one = e.target.closest('[data-cal]'); if (one) { if (!$('calSt')) return; calSync(+one.dataset.cal); $('calSt').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     if (e.target === $('dlg')) closeDlg();
   });
   $('dlgClose').addEventListener('click', closeDlg);
@@ -346,6 +385,7 @@
     try { const r = await fetch('data/config.json', { cache: 'no-cache' }); if (r.ok) conf = await r.json(); } catch (e) { /* no defaults */ }
     if (!conf) return;
     if (conf.university) S.uniDefault = conf.university;
+    S.gcid = conf.googleClientId || '';
     const get = async (p) => { const r = await fetch(p, { cache: 'no-cache' }); if (!r.ok) throw new Error(p); return r.arrayBuffer(); };
     try { if (!S.sched && conf.duty) await loadDuty(await get(conf.duty), conf.duty.split('/').pop(), false); } catch (e) { console.warn(e); }
     try { if (!Object.keys(S.fac).length && conf.faculty) await loadFac(await get(conf.faculty), conf.faculty.split('/').pop(), false); } catch (e) { console.warn(e); }

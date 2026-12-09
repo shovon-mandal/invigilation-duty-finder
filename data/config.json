@@ -1,5 +1,6 @@
 {
   "university": "Northern University of Business and Technology Khulna",
   "duty": "data/Fall26-MidTerm_Invigilator_List.xlsx",
-  "faculty": "data/Fall_2026_Faculty_List.pdf"
+  "faculty": "data/Fall_2026_Faculty_List.pdf",
+  "googleClientId": ""
 }

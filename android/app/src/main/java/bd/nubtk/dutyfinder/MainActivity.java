@@ -108,13 +108,37 @@ public class MainActivity extends Activity {
             final byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
             runOnUiThread(() -> {
                 try {
-                    Uri uri = save(bytes, safe(name));
+                    Uri uri = save(bytes, safe(name), "application/pdf");
                     Toast.makeText(MainActivity.this, "Saved to Downloads: " + safe(name), Toast.LENGTH_LONG).show();
-                    if (open && uri != null) openPdf(uri);
+                    if (open && uri != null) openFile(uri, "application/pdf");
                 } catch (Exception e) {
                     Toast.makeText(MainActivity.this, "Could not save PDF: " + e.getMessage(), Toast.LENGTH_LONG).show();
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void saveFile(String b64, String name, String mime, boolean open) {
+            final byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+            final String n = name == null ? "file" : name.replaceAll("[^A-Za-z0-9._-]", "_");
+            final String m = mime == null ? "application/octet-stream" : mime;
+            runOnUiThread(() -> {
+                try {
+                    Uri uri = save(bytes, n, m);
+                    Toast.makeText(MainActivity.this, "Saved to Downloads: " + n, Toast.LENGTH_LONG).show();
+                    if (open && uri != null) openFile(uri, m);
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "Could not save: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        /** Open a page in the phone's browser (Google sign-in is blocked inside WebViews). */
+        @JavascriptInterface
+        public void openExternal(String url) {
+            final Uri u = Uri.parse(url);
+            if (!"https".equals(u.getScheme())) return;
+            runOnUiThread(() -> { try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) { /* no browser */ } });
         }
 
         @JavascriptInterface
@@ -133,11 +157,11 @@ public class MainActivity extends Activity {
         return s.toLowerCase().endsWith(".pdf") ? s : s + ".pdf";
     }
 
-    Uri save(byte[] bytes, String name) throws Exception {
+    Uri save(byte[] bytes, String name, String mime) throws Exception {
         if (Build.VERSION.SDK_INT >= 29) {
             ContentValues v = new ContentValues();
             v.put(MediaStore.Downloads.DISPLAY_NAME, name);
-            v.put(MediaStore.Downloads.MIME_TYPE, "application/pdf");
+            v.put(MediaStore.Downloads.MIME_TYPE, mime);
             v.put(MediaStore.Downloads.IS_PENDING, 1);
             Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
             if (uri == null) throw new Exception("no storage");
@@ -154,11 +178,11 @@ public class MainActivity extends Activity {
         return null;
     }
 
-    void openPdf(Uri uri) {
+    void openFile(Uri uri, String mime) {
         Intent i = new Intent(Intent.ACTION_VIEW);
-        i.setDataAndType(uri, "application/pdf");
+        i.setDataAndType(uri, mime);
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        try { startActivity(i); } catch (Exception e) { /* no PDF viewer */ }
+        try { startActivity(i); } catch (Exception e) { /* no app for this file */ }
     }
 
     static class PdfAdapter extends PrintDocumentAdapter {
